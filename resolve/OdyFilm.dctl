@@ -2,8 +2,8 @@
 // Pixel values are 0..1 (film.js 0..255 divided by 255); slider values match film.js options.
 // Tables are copied from film.js GAUGES and FORMATS; keep them in step with that file.
 // Differences from film.js: grain, dust and weave use an integer (PCG) hash seeded by
-// TIMELINE_FRAME_INDEX instead of the sin hash; bloom/halation use at most 9x9 box taps;
-// at most 40 dust specks per frame.
+// TIMELINE_FRAME_INDEX instead of the sin hash; bloom/halation sample one hashed pixel per
+// fixed cell (at most 14x14 cells, exact up to r = 6); at most 40 dust specks per frame.
 DEFINE_UI_PARAMS(grainOn, Grain On, DCTLUI_CHECK_BOX, 1)
 DEFINE_UI_PARAMS(bleachOn, Bleach On, DCTLUI_CHECK_BOX, 1)
 DEFINE_UI_PARAMS(vignetteOn, Vignette On, DCTLUI_CHECK_BOX, 1)
@@ -90,32 +90,36 @@ __DEVICE__ float3 source(__TEXTURE__ p_TexR, __TEXTURE__ p_TexG, __TEXTURE__ p_T
     return make_float3(r, g, b);
 }
 
-// Box tap i of n across [-r, r]: every offset when n == 2r+1, else n evenly spread nearest pixels.
-__DEVICE__ int tap(int i, int n, int r)
-{
-    return n == 2 * r + 1 ? i - r : (int)_round(-r + (float)(i * 2 * r) / (n - 1));
-}
-
 // Box blur (radius r, edges clamped) of the threshold light (film.js bloom/halation input).
-// ponytail: at most 9x9 taps, so radii above 4 are a sparse box; exact up to r = 4.
+// The image is cut into fixed s x s cells (s = 1, i.e. exact, up to r = 6). Each cell is
+// represented by one pixel at a position hashed from the cell (not the output pixel, not the
+// frame) and weighted by how much of the cell lies inside this pixel's box. The sum slides
+// continuously as the box moves, so the glow has no steps, lattice, per-pixel noise or shimmer.
+// ponytail: at most 14 x 14 cells per pixel; smaller cells are closer to film.js and slower.
 __DEVICE__ float3 blurLight(__TEXTURE__ p_TexR, __TEXTURE__ p_TexG, __TEXTURE__ p_TexB, int p_Width, int p_Height, int x, int y, float dx, float dy, int r)
 {
-    int n = min(2 * r + 1, 9);
+    int s = (2 * r + 13) / 13;  // ceil((2r+1)/13)
+    int cx0 = (int)_floorf((float)(x - r) / s), cx1 = (int)_floorf((float)(x + r) / s);
+    int cy0 = (int)_floorf((float)(y - r) / s), cy1 = (int)_floorf((float)(y + r) / s);
     float sr = 0.0f, sg = 0.0f, sb = 0.0f;
-    for (int j = 0; j < n; j++)
+    for (int cy = cy0; cy <= cy1; cy++)
     {
-        int ty = min(p_Height - 1, max(0, y + tap(j, n, r)));
-        for (int i = 0; i < n; i++)
+        float wy = (float)(min(y + r + 1, (cy + 1) * s) - max(y - r, cy * s));
+        for (int cx = cx0; cx <= cx1; cx++)
         {
-            int tx = min(p_Width - 1, max(0, x + tap(i, n, r)));
-            float3 s = source(p_TexR, p_TexG, p_TexB, p_Width, p_Height, tx, ty, dx, dy);
-            float t = _fmaxf(0.0f, (s.x * 0.2126f + s.y * 0.7152f + s.z * 0.0722f - 0.6f) / 0.4f);
-            sr += s.x * t;
-            sg += s.y * t;
-            sb += s.z * t;
+            float wx = (float)(min(x + r + 1, (cx + 1) * s) - max(x - r, cx * s));
+            int tx = s == 1 ? cx : cx * s + (int)(hash3(cx, cy, 300) * s);
+            int ty = s == 1 ? cy : cy * s + (int)(hash3(cx, cy, 301) * s);
+            tx = min(p_Width - 1, max(0, tx));
+            ty = min(p_Height - 1, max(0, ty));
+            float3 c = source(p_TexR, p_TexG, p_TexB, p_Width, p_Height, tx, ty, dx, dy);
+            float t = _fmaxf(0.0f, (c.x * 0.2126f + c.y * 0.7152f + c.z * 0.0722f - 0.6f) / 0.4f) * wx * wy;
+            sr += c.x * t;
+            sg += c.y * t;
+            sb += c.z * t;
         }
     }
-    float k = 1.0f / (n * n);
+    float k = 1.0f / ((2 * r + 1) * (2 * r + 1));
     return make_float3(sr * k, sg * k, sb * k);
 }
 

@@ -5,9 +5,11 @@
 //   grain bleach vignette bloom halation weave flicker dust
 //   gauge(0 Classic,1 8,2 16,3 35,4 65) iso(50-500) ratio(0 1.33,1 1.85,2 2.39)
 //   format(0 Regular 8,1 Super 8,2 16 mm,3 Super 16,4 35 mm,5 IMAX) perfs
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <thread>
 #include <vector>
 #ifdef _WIN32
 #include <fcntl.h>
@@ -78,11 +80,18 @@ int main(int argc, char** argv) {
   std::vector<float> planes[3];
   for (int c = 0; c < 3; c++) { planes[c].resize(n); for (size_t i = 0; i < n; i++) planes[c][i] = in[i * 4 + c] / 255.0f; }
   const Plane r{w, h, planes[0].data()}, g{w, h, planes[1].data()}, b{w, h, planes[2].data()};
-  for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-    const float3 v = transform(w, h, x, y, &r, &g, &b);
-    const float rgb[3] = {v.x, v.y, v.z};
-    for (int c = 0; c < 3; c++) out[((size_t)y * w + x) * 3 + c] = (unsigned char)std::lround(std::fmin(std::fmax(rgb[c], 0.0f), 1.0f) * 255.0f);
-  }
+  // Rows are independent (the DCTL only reads the input planes), so split them across threads.
+  auto rows = [&](int y0, int step) {
+    for (int y = y0; y < h; y += step) for (int x = 0; x < w; x++) {
+      const float3 v = transform(w, h, x, y, &r, &g, &b);
+      const float rgb[3] = {v.x, v.y, v.z};
+      for (int c = 0; c < 3; c++) out[((size_t)y * w + x) * 3 + c] = (unsigned char)std::lround(std::fmin(std::fmax(rgb[c], 0.0f), 1.0f) * 255.0f);
+    }
+  };
+  const int threads = (int)std::max(1u, std::thread::hardware_concurrency());
+  std::vector<std::thread> pool;
+  for (int t = 0; t < threads; t++) pool.emplace_back(rows, t, threads);
+  for (auto& t : pool) t.join();
   std::fwrite(out.data(), 1, out.size(), stdout);
   return 0;
 }
