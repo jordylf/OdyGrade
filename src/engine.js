@@ -8,7 +8,8 @@
   "use strict";
   var VERSION = 2;
   var DEFAULTS = {strength:1, exposure:0, temperature:0, tint:0, contrast:1,
-    saturation:1, preserveSkin:0.65, fade:0, shoulder:0, look:"neutral", inputProfile:"srgb", stock:"none", stockAmount:1, output:"sdr"};
+    saturation:1, preserveSkin:0.65, fade:0, shoulder:0, look:"neutral", inputProfile:"srgb", stock:"none", stockAmount:1, output:"sdr",
+    shifter:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]]};  // per colour band: [hue rad, sat]
   var LOOKS = {
     neutral:{name:"Neutral",shadow:[0,0],highlight:[0,0],sat:1,contrast:1},
     amber:{name:"Amber Hour",shadow:[-0.006,-0.009],highlight:[0.012,0.027],sat:0.95,contrast:1.06},
@@ -81,6 +82,9 @@
       if(typeof o[k]!=="number"||!Number.isFinite(o[k])) throw Error("Invalid setting: "+k);
       o[k]=clamp(o[k],ranges[k][0],ranges[k][1]);
     });
+    if(!Array.isArray(o.shifter)||o.shifter.length!==8||!o.shifter.every(function(p){
+      return Array.isArray(p)&&p.length===2&&typeof p[0]==="number"&&typeof p[1]==="number"&&Number.isFinite(p[0])&&Number.isFinite(p[1]);}))throw Error("Invalid setting: shifter");
+    o.shifter=o.shifter.map(function(p){return [clamp(p[0],-0.5,0.5),clamp(p[1],-1,1)];});  // fresh copy: DEFAULTS stays untouched
     if(!Object.prototype.hasOwnProperty.call(LOOKS,o.look)) throw Error("Unknown look");
     if(!Object.prototype.hasOwnProperty.call(STOCKS,o.stock)) throw Error("Unknown film stock");
     CM.profile(o.inputProfile);
@@ -301,6 +305,21 @@
     if(c1<=target)return c;
     var k=mix(1,target/c1,w);return [c[0],c[1]*k,c[2]*k];
   }
+  // Shifter: 8 colour bands (OKLab hues of red, orange, yellow, green, cyan, blue, purple, magenta).
+  // Mirrored in core.cpp (shifter). SHIFTER_WIDTH 0.35 (not 0.45): at 0.45 normalised membership of pure green is only ~0.82 (yellow overlaps), so sat -1 could not grey it.
+  var SHIFTER_WIDTH=0.35;
+  var SHIFTER_COLORS=["red","orange","yellow","green","cyan","blue","purple","magenta"];
+  var SHIFTER_HUES=["#ff0000","#ff8000","#ffff00","#00ff00","#00ffff","#0000ff","#8000ff","#ff00ff"].map(function(x){
+    var l=toLab([1,3,5].map(function(i){return parseInt(x.substr(i,2),16)/255;}));return Math.atan2(l[2],l[1]);});
+  function applyShifter(c,bands){
+    var ch=Math.hypot(c[1],c[2]),g=smooth(0.02,0.06,ch);
+    if(g<=0)return c;
+    var h=Math.atan2(c[2],c[1]),m=SHIFTER_HUES.map(function(k){var d=angle(h-k)/SHIFTER_WIDTH;return Math.exp(-d*d);}),t=0,rot=0,sat=0,i;
+    for(i=0;i<8;i++)t+=m[i];
+    for(i=0;i<8;i++){rot+=m[i]/t*bands[i][0];sat+=m[i]/t*bands[i][1];}
+    var r=rot*g,k=1+sat*g,cs=Math.cos(r),sn=Math.sin(r);
+    return [c[0],clamp((c[1]*cs-c[2]*sn)*k,-0.3,0.3),clamp((c[1]*sn+c[2]*cs)*k,-0.3,0.3)];
+  }
   function createTransform(model,options,matchStage){
     var o=settings(options);
     if(model&&!matchStage)validateModel(model);
@@ -345,6 +364,7 @@
       var t=smooth(0.15,0.85,c[0]),sat=o.saturation*look.sat;
       c[1]=c[1]*sat+mix(look.shadow[0],look.highlight[0],t);
       c[2]=c[2]*sat+mix(look.shadow[1],look.highlight[1],t);
+      c=applyShifter(c,o.shifter);
       c[0]=(c[0]-0.5)*o.contrast*look.contrast+0.5;
       c=stock(c,film,o.stockAmount);
       c[0]=mix(c[0],o.fade+(1-o.fade)*c[0],1);
@@ -406,6 +426,6 @@
     createTransform(x.model,x.settings);
     return x;
   }
-  return {VERSION:VERSION,DEFAULTS:DEFAULTS,LOOKS:LOOKS,STOCKS:STOCKS,toLab:toLab,fromLab:fromLab,
+  return {VERSION:VERSION,DEFAULTS:DEFAULTS,SHIFTER_COLORS:SHIFTER_COLORS,LOOKS:LOOKS,STOCKS:STOCKS,toLab:toLab,fromLab:fromLab,
     fit:fit,fitFrames:fitFrames,render:render,createTransform:createTransform,cube:cube,serialize:serialize,parse:parse,settings:settings,autoCorrect:autoCorrect,autoCorrectFrames:autoCorrectFrames};
 });
