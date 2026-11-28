@@ -306,7 +306,7 @@
     var k=mix(1,target/c1,w);return [c[0],c[1]*k,c[2]*k];
   }
   // Shifter: 8 colour bands (OKLab hues of red, orange, yellow, green, cyan, blue, purple, magenta).
-  // Mirrored in core.cpp (shifter). SHIFTER_WIDTH 0.35 (not 0.45): at 0.45 normalised membership of pure green is only ~0.82 (yellow overlaps), so sat -1 could not grey it.
+  // Mirrored in core.cpp (shifter); core.cpp must also skip it entirely when all 8 pairs are zero (the +-0.3 clamp would otherwise change neutral output). SHIFTER_WIDTH 0.35 (not 0.45): at 0.45 normalised membership of pure green is only ~0.82 (yellow overlaps), so sat -1 could not grey it.
   var SHIFTER_WIDTH=0.35;
   var SHIFTER_COLORS=["red","orange","yellow","green","cyan","blue","purple","magenta"];
   var SHIFTER_HUES=["#ff0000","#ff8000","#ffff00","#00ff00","#00ffff","#0000ff","#8000ff","#ff00ff"].map(function(x){
@@ -326,6 +326,7 @@
     if(model&&(model.version===1?'srgb':model.inputProfile)!==o.inputProfile)throw Error("Input profile changed: refit the match");
     if(model && ["exposure","temperature","tint"].some(function(k){return Math.abs(model.correction[k]-o[k])>0.000001;}))
       throw Error("Correction changed: refit the match before exporting");
+    var shift=o.shifter.some(function(p){return p[0]!==0||p[1]!==0;});
     var look=LOOKS[o.look],film=STOCKS[o.stock],normalize=CM.create(o.inputProfile),expand=CM.PROFILES[o.inputProfile].scene;
     var refKnots=model?boundedKnots(model.source.quantiles,model.reference.quantiles):null;
     if(matchStage)return function(base){
@@ -364,7 +365,7 @@
       var t=smooth(0.15,0.85,c[0]),sat=o.saturation*look.sat;
       c[1]=c[1]*sat+mix(look.shadow[0],look.highlight[0],t);
       c[2]=c[2]*sat+mix(look.shadow[1],look.highlight[1],t);
-      c=applyShifter(c,o.shifter);
+      if(shift)c=applyShifter(c,o.shifter);
       c[0]=(c[0]-0.5)*o.contrast*look.contrast+0.5;
       c=stock(c,film,o.stockAmount);
       c[0]=mix(c[0],o.fade+(1-o.fade)*c[0],1);

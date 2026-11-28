@@ -2,6 +2,7 @@
 // Shifter: 8 colour bands, each with a hue rotation (rad) and a saturation change.
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const E=require('../src/engine.js');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process');
 const zeros=()=>Array.from({length:8},()=>[0,0]);
 const withBand=(i,h,s)=>{const z=zeros();z[i]=[h,s];return {shifter:z};};
 const hueOf=l=>Math.atan2(l[2],l[1]);
@@ -39,4 +40,15 @@ test('settings clamps and rejects bad shifter',()=>{
 test('older recipes without shifter still parse as neutral',()=>{
  const r=JSON.parse(E.serialize(null,{}));delete r.settings.shifter;
  assert.deepEqual(E.parse(JSON.stringify(r)).settings.shifter,zeros());
+});
+test('neutral default is identical to the pre-shifter engine (no +-0.3 clip of saturated blue)',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'odygrade-base-'));
+ try{
+  const src=path.join(__dirname,'..','src');
+  fs.copyFileSync(path.join(src,'color-management.js'),path.join(dir,'color-management.js'));
+  fs.writeFileSync(path.join(dir,'engine.js'),cp.execFileSync('git',['show','5987099:src/engine.js'],{cwd:path.join(__dirname,'..'),maxBuffer:1<<24}));
+  const B=require(path.join(dir,'engine.js')),a=E.createTransform(null,{}),b=B.createTransform(null,{});
+  for(const p of [[0,0,1],[0.05,0.05,1],[0.1,0.2,0.9]])assert.deepEqual(a(p),b(p));
+  assert.ok(E.toLab(a([0,0,1]))[2]<-0.3,'OKLab b below -0.3 survives');
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
