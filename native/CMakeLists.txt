@@ -24,6 +24,8 @@ add_executable(odygrade-render src/main.cpp)
 target_link_libraries(odygrade-render PRIVATE odygrade-core)
 add_executable(odygrade-core-tests tests/core_tests.cpp)
 target_link_libraries(odygrade-core-tests PRIVATE odygrade-core Threads::Threads)
+# Off-GPU parity host for the Resolve film DCTL (tests/dctl.test.cjs).
+add_executable(odygrade-dctl-host ../resolve/tests/dctl_host.cpp)
 enable_testing()
 add_test(NAME core-contracts COMMAND odygrade-core-tests)
 
