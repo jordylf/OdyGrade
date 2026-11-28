@@ -5,51 +5,49 @@ const fs = require('fs');
 const os = require('os');
 const WorkflowIntegration = require('./WorkflowIntegration.node');
 const host = require('./host.js');
+const v = require('./validate.js');
 
 const PLUGIN_ID = 'com.odyworks.odygrade.resolve';
 const TEMPLATE = path.join(__dirname, 'OdyGrade.drx');
 const LUT_ROOT = path.join(process.env.ProgramData || 'C:\\ProgramData', 'Blackmagic Design', 'DaVinci Resolve', 'Support', 'LUT');
 const TMP_DIR = path.join(os.tmpdir(), 'odygrade');
-const MAX_CUBE = 8 * 1024 * 1024;
 
-let resolveObj = null;
-async function getResolve() {
-  if (!resolveObj) {
-    if (!(await WorkflowIntegration.Initialize(PLUGIN_ID))) throw new Error('Could not connect to DaVinci Resolve.');
-    resolveObj = await WorkflowIntegration.GetResolve();
-    if (!resolveObj) throw new Error('Could not get the Resolve object.');
+let resolvePromise = null;
+function getResolve() {
+  if (!resolvePromise) {
+    resolvePromise = (async () => {
+      if (!(await WorkflowIntegration.Initialize(PLUGIN_ID))) throw new Error('Could not connect to DaVinci Resolve.');
+      const r = await WorkflowIntegration.GetResolve();
+      if (!r) throw new Error('Could not get the Resolve object.');
+      return r;
+    })().catch((e) => { resolvePromise = null; throw e; });
   }
-  return resolveObj;
+  return resolvePromise;
 }
 
-const bad = (msg) => { throw new Error('Invalid request: ' + msg); };
-function checkCube(t) {
-  if (typeof t !== 'string') bad('cubeText must be a string');
-  if (t.length >= MAX_CUBE) bad('cubeText exceeds 8 MB');
-  if (!/^\s*(#|TITLE\b|LUT_(1D|3D)_SIZE\b|DOMAIN_M(IN|AX)\b)/.test(t)) bad('cubeText is not a .cube file');
-  return t;
-}
-
+let win = null;
+// Every reply is {ok,value} or {ok:false,error} so the renderer sees the plain host message.
 function register() {
-  const h = (name, fn) => ipcMain.handle('ody:' + name, async (_e, ...a) => fn(...a));
+  const h = (name, fn) => ipcMain.handle('ody:' + name, async (e, ...a) => {
+    try {
+      if (!win || win.isDestroyed() || !e.senderFrame || e.senderFrame !== win.webContents.mainFrame) throw new Error('Invalid request: unknown sender');
+      return { ok: true, value: await fn(...a) };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) };
+    }
+  });
   h('info', async () => host.info(await getResolve()));
   h('pin', async () => host.pin(await getResolve()));
   h('capture', async () => {
     fs.mkdirSync(TMP_DIR, { recursive: true });
-    return host.capture(await getResolve(), TMP_DIR);
+    const { path: file } = await host.capture(await getResolve(), TMP_DIR);
+    return { dataUrl: await v.pngDataUrl(file) };
   });
-  h('ensureNodes', async (confirmed) => {
-    if (typeof confirmed !== 'boolean') bad('confirmed must be a boolean');
-    return host.ensureNodes(await getResolve(), TEMPLATE, confirmed);
-  });
-  h('applyGrade', async (cubeText) => host.applyGrade(await getResolve(), checkCube(cubeText), LUT_ROOT));
-  h('setEnabled', async (on) => {
-    if (typeof on !== 'boolean') bad('on must be a boolean');
-    return host.setEnabled(await getResolve(), on);
-  });
+  h('ensureNodes', async (confirmed) => host.ensureNodes(await getResolve(), TEMPLATE, v.checkBool(confirmed, 'confirmed')));
+  h('applyGrade', async (cubeText) => host.applyGrade(await getResolve(), v.checkCube(cubeText), LUT_ROOT));
+  h('setEnabled', async (on) => host.setEnabled(await getResolve(), v.checkBool(on, 'on')));
   h('save', async (text, kind) => {
-    if (typeof text !== 'string' || text.length >= MAX_CUBE) bad('text must be a string under 8 MB');
-    if (typeof kind !== 'string' || !/^[a-z0-9]{1,8}$/i.test(kind)) bad('kind must be a short file extension');
+    v.checkText(text); v.checkKind(kind);
     const r = await dialog.showSaveDialog({ title: 'Save OdyGrade file', defaultPath: 'OdyGrade.' + kind, filters: [{ name: kind, extensions: [kind] }] });
     if (r.canceled || !r.filePath) return { cancelled: true };
     fs.writeFileSync(r.filePath, text);
@@ -58,11 +56,14 @@ function register() {
 }
 
 function createWindow() {
-  const win = new BrowserWindow({
+  win = new BrowserWindow({
     width: 420, height: 900, useContentSize: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
   win.on('close', () => app.quit());
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault()); // fires only for navigations after the initial loadFile
+
   win.loadFile('index.html');
 }
 
