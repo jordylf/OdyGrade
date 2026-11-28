@@ -25,5 +25,19 @@ function createScheduler(applyFn,delayMs,timers){
  }
  return {schedule:schedule,flush:flush};
 }
-return {createScheduler:createScheduler};
+// Create Grade sequencing for Resolve. o: {bridge,confirm,setPinned,flush,fit,apply}.
+// The panel is unpinned (and queued applies drained) before the host is re-pinned, and pinned
+// again only after nodes exist and the first apply succeeded; any failure leaves it unpinned.
+async function createGrade(o){
+ o.setPinned(false);await o.flush();
+ await o.bridge.pin();
+ var r=await o.bridge.ensureNodes(false);
+ if(r.needsConfirm){
+  if(!o.confirm("OdyGrade will replace this clip's grade with its two nodes. Continue?"))return {cancelled:true};
+  await o.bridge.ensureNodes(true);
+ }
+ await o.fit();await o.apply();o.setPinned(true);
+ return {cancelled:false};
+}
+return {createScheduler:createScheduler,createGrade:createGrade};
 });

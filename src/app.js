@@ -34,6 +34,7 @@ function buttons(){
  $("exportNative").disabled=(!state.source&&!state.model)||state.busy;
  $("applyNative").disabled=$("exportNative").disabled||!B.available;
  $("auto").disabled=!state.source||state.busy;
+ if(RESOLVE)$("filmNodeOn").disabled=state.busy||!state.pinned;
  $("previousFrame").disabled=state.busy||state.activeFrame===0;
  $("nextFrame").disabled=state.busy||state.activeFrame>=state.sourceFrames.length-1;
 }
@@ -135,8 +136,9 @@ function controls(){
 // Shifter: 8 colour bands, each [hue, sat] in state.settings.shifter.
 function syncShifter(){
  state.settings.shifter.forEach(function(p,i){
-  $("shiftHue"+i).value=p[0];$("shiftHue"+i).title=p[0].toFixed(2);
-  $("shiftSat"+i).value=p[1];$("shiftSat"+i).title=p[1].toFixed(2);
+  var n=E.SHIFTER_COLORS[i];n=n[0].toUpperCase()+n.slice(1);
+  $("shiftHue"+i).value=p[0];$("shiftHue"+i).title=n+" hue "+p[0].toFixed(2);
+  $("shiftSat"+i).value=p[1];$("shiftSat"+i).title=n+" saturation "+p[1].toFixed(2);
  });
 }
 function setupShifter(){
@@ -305,21 +307,20 @@ function drawResult(){
  $("viewerLabel").textContent=state.view==="before"?"ORIGINAL":state.view==="split"?"ORIGINAL / GRADED":"GRADED";
 }
 // Resolve: the LUT on the pinned clip follows the panel (debounced, one apply in flight).
+// The first apply of Create Grade (p.first) rethrows through flush(); later ones show their error in the status line.
 var applier=RESOLVE?LA.createScheduler(function(p){
  return Promise.resolve().then(function(){return B.applyGrade(E.cube(p.model,p.settings,33));}).then(function(){
   if($("status").parentElement.classList.contains("error"))status("Grade applied to Resolve.");
- }).catch(fail);
+ }).catch(function(e){if(p.first)throw e;fail(e);});
 },300):null;
-function scheduleApply(){applier.schedule({model:state.model,settings:live().settings});}
-// Pin the clip and make sure its two OdyGrade nodes exist. False when the user declines to replace the grade.
-async function resolveNodes(){
- await B.pin();
- var r=await B.ensureNodes(false);
- if(r.needsConfirm){
-  if(!confirm("OdyGrade will replace this clip's grade with its two nodes. Continue?"))return false;
-  await B.ensureNodes(true);
- }
- return true;
+function scheduleApply(first){applier.schedule({model:state.model,settings:live().settings,first:first===true});}
+// Create Grade on Resolve: sequencing lives in OdyLiveApply.createGrade (pin only after nodes and the first apply succeed).
+function resolveCreate(){
+ return LA.createGrade({bridge:B,confirm:function(m){return confirm(m);},
+  setPinned:function(v){state.pinned=v;if(v)$("filmNodeOn").checked=true;buttons();},
+  flush:function(){return applier.flush();},
+  fit:async function(){await ensureFaces();rememberFit(fitCurrent(state.settings));await requestRender();},
+  apply:function(){scheduleApply(true);return applier.flush();}});
 }
 async function download(text,name,kind){
  if(B.available&&kind!=="png"){var result=await B.save(text,kind);status(result.cancelled?"Save cancelled.":"Saved: "+result.path);return;}
@@ -341,9 +342,8 @@ $("separateSkin").addEventListener("change",async function(){
 });
 $("match").addEventListener("click",async function(){
  try{
-  if(RESOLVE&&!(await whileBusy(resolveNodes))){status("Create grade cancelled. The clip was not changed.");return;}
-  await whileBusy(ensureFaces);rememberFit(fitCurrent(state.settings));await requestRender();
-  if(RESOLVE){await whileBusy(function(){return B.applyGrade(E.cube(state.model,live().settings,33));});state.pinned=true;}
+  if(RESOLVE){if((await whileBusy(resolveCreate)).cancelled){status("Create grade cancelled. The clip was not changed.");return;}}
+  else{await whileBusy(ensureFaces);rememberFit(fitCurrent(state.settings));await requestRender();}
   status(state.model.warnings.length?state.model.warnings.join(" "):"Grade created."+skinNote()+(RESOLVE?" It is live on the pinned clip.":" Adjust the look, or export it for your scene."));
  }catch(e){fail(e);}
 });
@@ -365,7 +365,8 @@ $("shotFrame").addEventListener('change',function(){selectSource(Number(this.val
 $("previousFrame").addEventListener('click',function(){selectSource(state.activeFrame-1);});
 $("nextFrame").addEventListener('click',function(){selectSource(state.activeFrame+1);});
 ["graded","before","split"].forEach(function(id){$(id).addEventListener("click",function(){
- if(RESOLVE&&state.pinned&&id!=="split")B.setEnabled(id==="graded").catch(fail);
+ if(RESOLVE&&state.pinned&&id==="split"&&state.view==="before")status("Resolve shows Before; click Graded to re-enable the nodes.");
+ else if(RESOLVE&&state.pinned)(id==="graded"?B.setEnabled(true,"all").then(function(){return $("filmNodeOn").checked?null:B.setEnabled(false,"film");}):B.setEnabled(false)).catch(fail);
  state.view=id;["graded","before","split"].forEach(function(k){$(k).classList.toggle("selected",k===id);});$("splitControl").hidden=id!=="split";drawResult();});});
 $("wipe").addEventListener("input",drawResult);
 $("exportLut").addEventListener("click",async function(){

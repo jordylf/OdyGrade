@@ -29,3 +29,31 @@ test('a failing apply rejects flush but the scheduler keeps working',async()=>{
  s.schedule(1);c.advance(300);await assert.rejects(s.flush(),/boom/);
  s.schedule(2);c.advance(300);await s.flush();assert.equal(n,2);
 });
+// createGrade sequencing: pinned stays false unless pin, ensureNodes and the first apply all succeed.
+function rig({needsConfirm=false,confirmYes=true,ensureFails=false,applyFails=false}={}){
+ const log=[];let pinned=true;
+ const bridge={pin:async()=>{log.push('pin');},ensureNodes:async c=>{log.push('ensure'+c);if(ensureFails)throw Error('nodes boom');return needsConfirm&&!c?{needsConfirm:true}:{ok:true};}};
+ const o={bridge,confirm:()=>{log.push('confirm');return confirmYes;},setPinned:v=>{pinned=v;log.push('pinned='+v);},
+  flush:async()=>{log.push('flush');},fit:async()=>{log.push('fit');},
+  apply:async()=>{log.push('apply');if(applyFails)throw Error('apply boom');}};
+ return {o,log,get pinned(){return pinned;}};
+}
+const {createGrade}=require('../src/live-apply.js');
+test('createGrade unpins and flushes before pinning, pins only after the first apply',async()=>{
+ const r=rig();assert.deepEqual(await createGrade(r.o),{cancelled:false});
+ assert.deepEqual(r.log,['pinned=false','flush','pin','ensurefalse','fit','apply','pinned=true']);
+});
+test('createGrade with a node confirm asks once and then adds the nodes',async()=>{
+ const r=rig({needsConfirm:true});await createGrade(r.o);
+ assert.deepEqual(r.log.slice(2,6),['pin','ensurefalse','confirm','ensuretrue']);assert.equal(r.pinned,true);
+});
+test('cancelled confirm leaves pinned false and never applies',async()=>{
+ const r=rig({needsConfirm:true,confirmYes:false});
+ assert.deepEqual(await createGrade(r.o),{cancelled:true});
+ assert.equal(r.pinned,false);assert.ok(!r.log.includes('apply')&&!r.log.includes('fit'));
+});
+test('throwing ensureNodes or apply leaves pinned false',async()=>{
+ let r=rig({ensureFails:true});await assert.rejects(createGrade(r.o),/nodes boom/);
+ assert.equal(r.pinned,false);assert.ok(!r.log.includes('apply'));
+ r=rig({applyFails:true});await assert.rejects(createGrade(r.o),/apply boom/);assert.equal(r.pinned,false);
+});
