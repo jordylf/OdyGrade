@@ -11,7 +11,8 @@
     "native:build": "node tools/native.cjs build",
     "native:test": "node tools/native.cjs test",
     "archive": "python tools/archive.py",
-    "release": "node tools/release.cjs"
+    "release": "node tools/release.cjs",
+    "release:resolve": "node tools/release-resolve.cjs"
   },
   "engines": {
     "node": ">=18"

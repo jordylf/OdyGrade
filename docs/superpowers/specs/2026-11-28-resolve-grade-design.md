@@ -101,7 +101,7 @@ The user picked A ("anggap aja itu studio berbayar").
   grade/PowerGrade tools (the API can't write OFX parameters).
 - **Film parity:** scope is the user's GPU only. Deterministic parts (bleach, vignette, bars, bloom,
   halation) within 2/255 of `film.js`; random parts (grain, dust, weave) may use an integer hash and
-  are checked statistically (mean/variance/cell size), not bit-for-bit.
+  are checked statistically (mean/variance/cell size), not bit-for-bit. Bloom and halation use hashed fixed-cell sampling instead, measured within 8/255 max and 0.3/255 mean of `film.js` at a 1080-pixel short side, and up to 9/255 at 2160 (ruled in Task 4).
 
 ## Left to the builder
 - Folder layout (suggest `resolve/` in this repo), build/install script, debounce timing, LUT size.

@@ -124,6 +124,14 @@ Move match strength, exposure, temperature, tint, contrast, saturation and skin 
 
 ---
 
+## DaVinci Resolve.
+
+A separate package puts the same matching and film look inside **DaVinci Resolve Studio 21.1+** (Windows): a panel under Workspace › Workflow Integrations › OdyGrade builds the grade from your reference and applies it as nodes on the clip under the playhead. Needs Preferences › System › General › External scripting = Local and a DaVinci YRGB project.
+
+Build it with `npm run release:resolve` (`../OdyGrade-Resolve-<version>-win64.zip`). Unzip it, close Resolve and run `Install.cmd`; `Uninstall.cmd` removes it. The zip does not contain Blackmagic's `WorkflowIntegration.node`; the installer copies it from your own Resolve install. See `resolve/installer/README.txt`.
+
+---
+
 <p align="center"><sub>FAQ</sub></p>
 
 ## Questions

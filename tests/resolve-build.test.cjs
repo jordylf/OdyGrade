@@ -65,3 +65,15 @@ test('which validator, bridge and IPC carry the film-only toggle',async()=>{
  assert.ok(rp('preload.js').includes("(on, which) => ipcRenderer.invoke('ody:setEnabled', on, which)"));
  assert.ok(rp('main.js').includes('v.checkWhich('));
 });
+test('resolve release zip excludes Blackmagic binary',{skip:!sdkOk&&'SDK absent'},()=>{
+ const out=fs.mkdtempSync(path.join(os.tmpdir(),'ody-zip-')),v=require('../package.json').version,top='OdyGrade-Resolve-'+v;
+ const run=()=>cp.spawnSync(process.execPath,[path.join(root,'tools','release-resolve.cjs'),out],{cwd:root,encoding:'utf8'});
+ const r=run();assert.equal(r.status,0,r.stdout+r.stderr);
+ const zip=path.join(out,top+'-win64.zip');assert.ok(fs.existsSync(zip));
+ const list=cp.execFileSync(path.join(process.env.SystemRoot||'C:/Windows','System32','tar.exe'),['-tf',zip],{encoding:'utf8'}).split(/\r?\n/).filter(Boolean);
+ assert.ok(!list.some(f=>/WorkflowIntegration\.node$/.test(f)),'no Blackmagic binary');
+ for(const f of ['com.odyworks.odygrade.resolve/manifest.xml','com.odyworks.odygrade.resolve/OdyGrade.drx','OdyFilm.dctl','Install.ps1','Install.cmd','Uninstall.ps1','Uninstall.cmd','README.txt'])assert.ok(list.includes(top+'/'+f),f);
+ assert.ok(list.every(f=>f.startsWith(top+'/')),'single top folder');
+ assert.notEqual(run().status,0,'refuses to overwrite');
+ fs.rmSync(out,{recursive:true,force:true});
+});
