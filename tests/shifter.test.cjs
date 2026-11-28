@@ -52,3 +52,26 @@ test('neutral default is identical to the pre-shifter engine (no +-0.3 clip of s
   assert.ok(E.toLab(a([0,0,1]))[2]<-0.3,'OKLab b below -0.3 survives');
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+const N=require('../src/native-recipe.js'),exe=require('../tools/native.cjs').executable();
+function strips(colors,w=64,h=48){
+ const data=new Uint8ClampedArray(w*h*4),n=colors.length;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const c=colors[Math.floor(x*n/w)],v=((x*7+y*13)%11-5);data.set([c[0]+v,c[1]+v,c[2]+v,255],(y*w+x)*4);}
+ return {width:w,height:h,data};
+}
+test('native shifter matches JS',{skip:!fs.existsSync(exe)},()=>{
+ const img=strips([[200,40,40],[230,140,40],[220,220,40],[40,200,60],[40,200,200],[40,70,230],[140,60,220],[220,50,200],[128,128,128]]);
+ const z=zeros();z[5]=[0.3,0];z[3]=[0,-0.5];const settings={shifter:z},dir=fs.mkdtempSync(path.join(os.tmpdir(),'odygrade-shift-'));
+ try{
+  const text=N.compile(E.parse(E.serialize(null,settings,{})));assert.match(text.split('\n')[0],/9/);
+  const file=path.join(dir,'g.odyn');fs.writeFileSync(file,text);
+  const out=cp.spawnSync(exe,[file,String(img.width),String(img.height),'rgba8','rgba8','0'],{input:Buffer.from(img.data),windowsHide:true,maxBuffer:1<<24});
+  assert.equal(out.status,0,out.stderr?.toString());
+  const expected=E.render(img,null,settings).data;let max=0;
+  for(let i=0;i<expected.length;i++)max=Math.max(max,Math.abs(out.stdout[i]-expected[i]));
+  assert.ok(max<=1,'max diff '+max);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+test('zero shifter keeps old recipe version',()=>{
+ const first=N.compile(E.parse(E.serialize(null,{},{}))).split('\n')[0];
+ assert.ok(!first.includes('9'),first);
+});

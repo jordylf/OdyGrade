@@ -216,11 +216,29 @@ Color apply_hue(Color c,const std::array<std::array<double,2>,6>& bands,double a
     const auto r=shift*g,k2=mix(1,gain,g),cs=std::cos(r),sn=std::sin(r);
     return {c[0],clamp((c[1]*cs-c[2]*sn)*k2,-.3,.3),clamp((c[1]*sn+c[2]*cs)*k2,-.3,.3)};
 }
+// Mirrors engine.js applyShifter: 8 colour bands (OKLab hues of red, orange, yellow, green, cyan, blue, purple, magenta).
+const std::array<double,8>& shifter_hues() {
+    static const auto hues=[]{
+        constexpr double rgb[8][3]={{1,0,0},{1,128./255,0},{1,1,0},{0,1,0},{0,1,1},{0,0,1},{128./255,0,1},{1,0,1}};
+        std::array<double,8> h{};for(int k=0;k<8;++k){const auto l=to_lab({rgb[k][0],rgb[k][1],rgb[k][2]});h[k]=std::atan2(l[2],l[1]);}return h;}();
+    return hues;
+}
+Color apply_shifter(Color c,const std::array<std::array<double,2>,8>& bands) {
+    constexpr double pi=3.14159265358979323846,width=.35;
+    const auto g=smooth(.02,.06,std::hypot(c[1],c[2]));
+    if(g<=0)return c;
+    const auto h=std::atan2(c[2],c[1]);double m[8],total=0;
+    for(int k=0;k<8;++k){auto d=h-shifter_hues()[k];d-=2*pi*std::round(d/(2*pi));d/=width;m[k]=std::exp(-d*d);total+=m[k];}
+    double rot=0,sat=0;for(int k=0;k<8;++k){rot+=m[k]/total*bands[k][0];sat+=m[k]/total*bands[k][1];}
+    const auto r=rot*g,k2=1+sat*g,cs=std::cos(r),sn=std::sin(r);
+    return {c[0],clamp((c[1]*cs-c[2]*sn)*k2,-.3,.3),clamp((c[1]*sn+c[2]*cs)*k2,-.3,.3)};
+}
 // Lookups and per-frame constants resolved once per render, not per pixel.
-struct Prepared { const Look& look; const InputProfile& profile; const Stock& stock; Gains gains; Knots knots; };
+struct Prepared { const Look& look; const InputProfile& profile; const Stock& stock; Gains gains; Knots knots; bool shift; };
 Prepared prepare(const Recipe& r) {
     const auto& s=r.settings;return {look_for(s.look),profile_for(s.input_profile),stock_for(s.stock),gains_for(s),
-        bounded_knots(r.model.source,r.model.reference)};
+        bounded_knots(r.model.source,r.model.reference),
+        std::any_of(s.shifter.begin(),s.shifter.end(),[](const auto& b){return b[0]!=0||b[1]!=0;})};
 }
 Color apply_color(Color rgb,const Recipe& r,const Prepared& p) {
     const auto& s=r.settings;const auto& look=p.look;const auto base=to_lab(correct(normalize_input(rgb,p.profile),p.gains));auto c=base;
@@ -252,6 +270,7 @@ Color apply_color(Color rgb,const Recipe& r,const Prepared& p) {
     const auto t=smooth(.15,.85,c[0]),sat=s.saturation*look.saturation;
     c[1]=c[1]*sat+mix(look.shadow[0],look.highlight[0],t);
     c[2]=c[2]*sat+mix(look.shadow[1],look.highlight[1],t);
+    if(p.shift)c=apply_shifter(c,s.shifter);  // skipped when neutral: its +-0.3 clamp would alter output
     c[0]=(c[0]-.5)*s.contrast*look.contrast+.5;
     c=apply_stock(c,p.stock,s.stock_amount);
     c[0]=s.fade+(1-s.fade)*c[0];
@@ -422,6 +441,7 @@ void validate(const Recipe& r) {
     check_range(s.preserve_skin,0,1,"Invalid skin control");check_range(s.fade,0,.2,"Invalid fade");
     check_range(s.shoulder,0,1,"Invalid shoulder");(void)look_for(s.look);(void)profile_for(s.input_profile);
     (void)stock_for(s.stock);check_range(s.stock_amount,0,1,"Invalid stock amount");(void)output_for(s.output);
+    for(const auto& b:s.shifter)if(!std::isfinite(b[0])||!std::isfinite(b[1])||std::abs(b[0])>.5||std::abs(b[1])>1)throw std::invalid_argument("Invalid shifter");
     if(r.model.enabled) {
         check_correction(r.model.correction);check_distribution(r.model.source);check_distribution(r.model.reference);
         if(r.model.has_hue)for(const auto& h:r.model.hue)

@@ -119,6 +119,21 @@ void test_trim_matches_two_passes() {// trims in one sweep == old host path: gra
     for(int k=0;k<3;++k)close(c[k],d[k],1e-12,"transform ignores trim");
     folded.trim={5,0,0};rejects([&]{validate(folded);},"Out-of-range trim accepted");
 }
+void test_shifter_recipe() {
+    const std::string head="ODYGRADE_NATIVE 9\nsettings 1 0 0 0 1 1 .65 0 0\nlook neutral\nprofile srgb\nstock none 1\noutput sdr\n";
+    const std::string tail="model 0\nfilm 0 0 0 0 0 0 0 200 0 0 0 0 0\nend\n";
+    const auto line=[](const std::string& nums){return "shifter "+nums+"\n";};
+    require(read_recipe(head+line("0.1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0")+tail).settings.shifter[0][0]==0.1,"shifter not read");
+    rejects([&]{read_recipe(head+line("0.1 0 0 0 0 0 0 0 0 0 0 0 0 0 0")+tail);},"15-number shifter accepted");
+    rejects([&]{read_recipe(head+line("0.6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0")+tail);},"hue 0.6 accepted");
+    rejects([&]{read_recipe(head+line("0 1.5 0 0 0 0 0 0 0 0 0 0 0 0 0 0")+tail);},"sat 1.5 accepted");
+    Recipe r;r.settings.shifter[2]={0,-1};std::vector<float> in{.2f,.8f,.3f,1.f},out(4),o2(4);
+    const ConstFrame src{in.data(),1,1,16,PixelFormat::RGBA32F,AlphaMode::Straight};
+    render(src,{out.data(),1,1,16,PixelFormat::RGBA32F,AlphaMode::Straight},r);
+    render(src,{o2.data(),1,1,16,PixelFormat::RGBA32F,AlphaMode::Straight},Recipe{});
+    require(out!=o2,"shifter had no effect");
+    r.settings.shifter[0]={.6,0};rejects([&]{validate(r);},"validate accepted hue 0.6");
+}
 int main() {
     try {
         test_formats_and_padding();std::cout<<"PASS 10 pixel layouts and padding\n";
@@ -128,6 +143,7 @@ int main() {
         test_validation_is_before_writes();std::cout<<"PASS failure-before-write contracts\n";
         test_temporal_and_transparent_glow();std::cout<<"PASS temporal determinism, transparent glow and concurrency\n";
         test_trim_matches_two_passes();std::cout<<"PASS trims folded into one pass\n";
+        test_shifter_recipe();std::cout<<"PASS shifter recipe\n";
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL "<<e.what()<<'\n';return 1;}
 }
