@@ -45,7 +45,7 @@ function register() {
   });
   h('ensureNodes', async (confirmed) => host.ensureNodes(await getResolve(), TEMPLATE, v.checkBool(confirmed, 'confirmed')));
   h('applyGrade', async (cubeText) => host.applyGrade(await getResolve(), v.checkCube(cubeText), LUT_ROOT));
-  h('setEnabled', async (on) => host.setEnabled(await getResolve(), v.checkBool(on, 'on')));
+  h('setEnabled', async (on, which) => host.setEnabled(await getResolve(), v.checkBool(on, 'on'), v.checkWhich(which === undefined ? 'all' : which)));
   h('save', async (text, kind) => {
     v.checkText(text); v.checkKind(kind);
     const r = await dialog.showSaveDialog({ title: 'Save OdyGrade file', defaultPath: 'OdyGrade.' + kind, filters: [{ name: kind, extensions: [kind] }] });

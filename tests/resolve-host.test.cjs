@@ -175,3 +175,11 @@ test('DRX failure throws; Film alone is not enough',async()=>{
  m.made[0].graph.ApplyGradeFromDRX=async()=>false;
  await assert.rejects(host.ensureNodes(m.resolve,'t.drx',true),/Resolve could not apply the OdyGrade node template\./);
 });
+test('setEnabled film touches only the film node and its remembered state',async()=>{
+ const m=mkResolve({items:['F'],getter:false});await host.pin(m.resolve);
+ await host.setEnabled(m.resolve,false,'film');assert.deepEqual(m.made[0].en,[true,true,false]);
+ await host.capture(m.resolve,tmp());
+ assert.deepEqual(m.made[0].en,[true,true,false]);  // restored from per-node memory: match on, film off
+ await host.setEnabled(m.resolve,false);await host.setEnabled(m.resolve,true,'film');
+ assert.deepEqual(m.made[0].en,[true,false,true]);
+});

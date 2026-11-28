@@ -5,6 +5,6 @@ contextBridge.exposeInMainWorld('odyResolve', {
   capture: () => ipcRenderer.invoke('ody:capture'),
   ensureNodes: (confirmed) => ipcRenderer.invoke('ody:ensureNodes', confirmed),
   applyGrade: (cubeText) => ipcRenderer.invoke('ody:applyGrade', cubeText),
-  setEnabled: (on) => ipcRenderer.invoke('ody:setEnabled', on),
+  setEnabled: (on, which) => ipcRenderer.invoke('ody:setEnabled', on, which),
   save: (text, kind) => ipcRenderer.invoke('ody:save', text, kind)
 });

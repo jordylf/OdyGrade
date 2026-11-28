@@ -16,6 +16,6 @@ window.OdyBridge=(function(){
   pin:function(){return call("pin");},
   ensureNodes:function(confirmed){return call("ensureNodes",[!!confirmed]);},
   applyGrade:function(cubeText){return call("applyGrade",[cubeText]);},
-  setEnabled:function(on){return call("setEnabled",[!!on]);},
+  setEnabled:function(on,which){return call("setEnabled",[!!on,which||"all"]);},
   apply:function(){return Promise.reject(Error("In Resolve, use Create Grade."));}};
 })();

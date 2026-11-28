@@ -5,14 +5,14 @@ const fs=require('node:fs'),path=require('node:path');
 const MATCH='OdyGrade Match',FILM='OdyGrade Film',SCRATCH='OdyGrade Scratch';
 // counter is time-seeded so a new session never reuses a name an older session may have bound to a clip.
 // written: files THIS session wrote (only these are ever deleted). files: itemId -> current file.
-const state={item:null,id:null,name:null,counter:Date.now(),enabled:true,files:new Map(),written:new Set()};
+const state={item:null,id:null,name:null,counter:Date.now(),on:{match:true,film:true},files:new Map(),written:new Set()};
 
 const project=async r=>(await r.GetProjectManager()).GetCurrentProject();
 async function pin(r){
  const p=await project(r),tl=p&&await p.GetCurrentTimeline(),item=tl&&await tl.GetCurrentVideoItem();
  if(!item)throw new Error('Open the Color page and put the playhead on a clip.');
  const id=String(await item.GetUniqueId());
- if(id!==state.id)state.enabled=true;
+ if(id!==state.id)state.on={match:true,film:true};
  state.item=item;state.id=id;state.name=await item.GetName();
  return {clipName:state.name,itemId:id};
 }
@@ -27,9 +27,13 @@ async function find(g,label){ // 1-based node index, or 0
  for(let i=1;i<=n;i++)if(await g.GetNodeLabel(i)===label)return i;
  return 0;
 }
-async function nodes(g){return (await Promise.all([MATCH,FILM].map(l=>find(g,l)))).filter(Boolean);}
+// [[index,key]] for the Resolve nodes OdyGrade owns; which is "all" or "film".
+async function nodes(g,which='all'){
+ const ls=which==='film'?[[FILM,'film']]:[[MATCH,'match'],[FILM,'film']];
+ return (await Promise.all(ls.map(async([l,k])=>[await find(g,l),k]))).filter(x=>x[0]);
+}
 // No known enable getter in the API: fall back to the last value setEnabled applied (default true).
-const wasEnabled=async(g,i)=>typeof g.GetNodeEnabled==='function'?!!(await g.GetNodeEnabled(i)):state.enabled;
+const wasEnabled=async(g,i,k)=>typeof g.GetNodeEnabled==='function'?!!(await g.GetNodeEnabled(i)):state.on[k];
 const rmFile=f=>{try{if(fs.lstatSync(f).isFile())fs.rmSync(f,{force:true});}catch{}};
 
 async function info(r){
@@ -42,10 +46,10 @@ async function capture(r,tmpDir){
  if(!cur||String(await cur.GetUniqueId())!==state.id)
   throw new Error(`Move the playhead back to ${state.name}, or pin this clip again.`);
  const idx=await nodes(g),prev=[];
- for(const i of idx)prev.push([i,await wasEnabled(g,i)]);
+ for(const [i,k] of idx)prev.push([i,await wasEnabled(g,i,k)]);
  let err,out,restoreErr;
  try{
-  for(const i of idx)await g.SetNodeEnabled(i,false);
+  for(const [i] of idx)await g.SetNodeEnabled(i,false);
   const file=path.join(tmpDir,`odygrade-${Date.now()}-${++state.counter}.png`);
   if(!(await p.ExportCurrentFrameAsStill(file)))throw new Error('Resolve could not export the current frame.');
   out={path:file};
@@ -74,10 +78,9 @@ async function applyGrade(r,cubeText,lutRoot){
  state.files.set(state.id,file);
  return {file};
 }
-async function setEnabled(r,on){
+async function setEnabled(r,on,which='all'){
  const g=await graph(r);
- for(const i of await nodes(g))await g.SetNodeEnabled(i,!!on);
- state.enabled=!!on;
+ for(const [i,k] of await nodes(g,which)){await g.SetNodeEnabled(i,!!on);state.on[k]=!!on;}
  return {ok:true};
 }
 // Deletes only cubes this session wrote and no longer references; earlier sessions' files may still be bound to clips.

@@ -1,0 +1,29 @@
+(function(root,factory){var api=factory();if(typeof module==="object"&&module.exports&&typeof window==='undefined'&&typeof importScripts==='undefined')module.exports=api;else root.OdyLiveApply=api;})(typeof window!=="undefined"?window:this,function(){
+"use strict";
+// Debounced single-flight scheduler: schedule(p) waits delayMs of quiet, then calls applyFn(latest p).
+// One applyFn call runs at a time; a request made meanwhile replaces any queued one and runs after it.
+// flush() resolves when nothing is queued or running; it rejects with the first error since the last flush.
+function createScheduler(applyFn,delayMs,timers){
+ var t=timers||{setTimeout:function(f,d){return setTimeout(f,d);},clearTimeout:function(i){clearTimeout(i);}};
+ var timer=null,queued=false,payload,running=null,error=null;
+ function fire(){
+  timer=null;
+  if(running)return;
+  var p=payload;queued=false;
+  var r;try{r=Promise.resolve(applyFn(p));}catch(e){r=Promise.reject(e);}
+  running=r.catch(function(e){if(!error)error=e;}).then(function(){
+   running=null;if(queued&&!timer)timer=t.setTimeout(fire,delayMs);
+  });
+ }
+ function schedule(p){payload=p;queued=true;if(timer!==null)t.clearTimeout(timer);timer=t.setTimeout(fire,delayMs);}
+ async function flush(){
+  while(timer!==null||running){
+   if(timer!==null){t.clearTimeout(timer);fire();}
+   if(running)await running;
+  }
+  var e=error;error=null;if(e)throw e;
+ }
+ return {schedule:schedule,flush:flush};
+}
+return {createScheduler:createScheduler};
+});

@@ -54,3 +54,14 @@ test('main.js navigation, sender and init hardening',()=>{
  const m=fs.readFileSync(path.join(root,'resolve','plugin','main.js'),'utf8');
  for(const s of ['will-navigate','setWindowOpenHandler','senderFrame','ok: false','resolvePromise'])assert.ok(m.includes(s),s);
 });
+test('which validator, bridge and IPC carry the film-only toggle',async()=>{
+ const v=require('../resolve/plugin/validate.js');
+ assert.equal(v.checkWhich('all'),'all');assert.equal(v.checkWhich('film'),'film');
+ for(const w of ['match',1,undefined,null,''])assert.throws(()=>v.checkWhich(w),/Invalid request/);
+ let got;const b=loadBridge({setEnabled:async(...a)=>{got=a;return {ok:true,value:{ok:true}};}});
+ await b.setEnabled(false,'film');assert.deepEqual(got,[false,'film']);
+ await b.setEnabled(true);assert.deepEqual(got,[true,'all']);
+ const rp=n=>fs.readFileSync(path.join(root,'resolve','plugin',n),'utf8');
+ assert.ok(rp('preload.js').includes("(on, which) => ipcRenderer.invoke('ody:setEnabled', on, which)"));
+ assert.ok(rp('main.js').includes('v.checkWhich('));
+});
