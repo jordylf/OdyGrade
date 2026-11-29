@@ -46,8 +46,8 @@ The user approved this direction ("Setuju, lanjut"): same workflow and features,
    | # | Label | Contents | Driven by |
    |---|---|---|---|
    | 1 | OdyGrade NR | Spatial NR | NR switch (`SetNodeEnabled`); off after Create Grade |
-   | 2 | OdyGrade Balance | empty primaries | Exposure, Contrast, Temperature, Tint, Saturation via `TimelineItem.SetCDL` (instant, no LUT write) |
-   | 3 | OdyGrade Match | match LUT | `SetLUT`; Strength, Highlights, Shadows, Shifter, Film Look regenerate the LUT (debounced, as now) |
+   | 2 | OdyGrade Match | match LUT | `SetLUT`; Strength, Highlights, Shadows, Shifter, Film Look regenerate the LUT (debounced, as now) |
+   | 3 | OdyGrade Balance | empty primaries | Exposure, Contrast, Temperature, Tint, Saturation via `TimelineItem.SetCDL` (instant, no LUT write) |
    | 4 | OdyGrade Skin | HSL skin qualifier, empty correction | Skin Tone via `SetCDL` on this node |
    | 5 | OdyGrade Glow | ResolveFX Glow | Glow switch; off after Create Grade |
    | 6 | OdyGrade Film | `OdyFilm.dctl` (unchanged) | Film switch; settings in Resolve's OFX sliders |
