@@ -30,3 +30,31 @@ DaVinci Resolve Studio 21.1, Windows, project "OdyGrade Scratch" (DaVinci YRGB),
   (red → blue). A new file name works too.
 - Rotation (`<itemId>-<counter>.cube`) is therefore not required for correctness; it is kept because it is
   cheap and does not rely on Resolve's cache behaviour across versions.
+
+## Template v2 (2026-11-30)
+Seven serial nodes, built by hand in "OdyGrade Scratch" and exported with `GrabStill` →
+`ExportStills(..., "drx")` → `DeleteStills` (the gallery still is removed right after export):
+
+| # | Label | Tools in the DRX |
+|---|---|---|
+| 1 | OdyGrade NR | Noise Reduction (Spatial, luma/chroma 5) |
+| 2 | OdyGrade Match | empty; the panel calls `SetLUT(2, …)` |
+| 3 | OdyGrade Balance | empty primaries (reports "Saturation, Hue & Lum Mix" after an identity `SetCDL`; harmless) |
+| 4 | OdyGrade Skin | HSL qualifier: Hue 35.8 / width 10 / soft 5, Sat 1.2–30 (H.soft 10), Lum 10–95 |
+| 5 | OdyGrade Glow | ResolveFX Glow, Shine Threshold 0.55 |
+| 6 | OdyGrade Film | ResolveFX DCTL, `OdyFilm.dctl` |
+| 7 | OdyGrade Out | empty |
+
+Spike results on VP_FX5 (480 px frames, "changed" = any channel differs by more than 1/255):
+- (a) `ApplyGradeFromDRX(tpl, 0)` over the user's 2-node grade gives exactly the 7 labels and tools above.
+- (b) `SetCDL` on node 4 changes only keyed pixels: Slope 1.25/1/0.75, Sat 1.4 changed 83.4 % (max 69);
+  the grapes, plate and letterbox, outside the key, stayed identical. Identity `SetCDL` gives back the
+  same frame (0.0 %). The key needs a display-referred input: with node 2 empty the image is LOG and the
+  qualifier keys nothing, so test with a LUT on node 2.
+- Warm scenes: Resolve's qualifier saturation scale puts skin at about 1–7, so walls and clothes in the
+  same hue also key. The key is a starting point the user can refine in node 4.
+- (c) Restore: grabbing a still of the user's grade, exporting it as DRX and applying it back gives the
+  identical frame (0.0 %).
+- (d) `SetNodeEnabled(1|5, True/False)` returns True. NR changed 7.4 % (max 10), Glow 18.0 % (max 6).
+  The old 0.73 threshold did nothing on this dim frame, hence 0.55.
+- `SetLUT(2, '')` clears a node's LUT (used before export so the DRX carries no user LUT path).
