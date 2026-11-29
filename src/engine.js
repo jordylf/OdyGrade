@@ -9,7 +9,8 @@
   var VERSION = 2;
   var DEFAULTS = {strength:1, exposure:0, temperature:0, tint:0, contrast:1,
     saturation:1, preserveSkin:0.65, fade:0, shoulder:0, look:"neutral", inputProfile:"srgb", stock:"none", stockAmount:1, output:"sdr",
-    shifter:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]]};  // per colour band: [hue rad, sat]
+    shifter:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]],  // per colour band: [hue rad, sat]
+    highlights:0, shadows:0};
   var LOOKS = {
     neutral:{name:"Neutral",shadow:[0,0],highlight:[0,0],sat:1,contrast:1},
     amber:{name:"Amber Hour",shadow:[-0.006,-0.009],highlight:[0.012,0.027],sat:0.95,contrast:1.06},
@@ -76,7 +77,7 @@
   function settings(input){
     var o=Object.assign({},DEFAULTS),ranges={strength:[0,1],exposure:[-4,4],
       temperature:[-1,1],tint:[-1,1],contrast:[0.5,1.8],saturation:[0,2],
-      preserveSkin:[0,1],fade:[0,0.2],shoulder:[0,1],stockAmount:[0,1]};
+      preserveSkin:[0,1],fade:[0,0.2],shoulder:[0,1],stockAmount:[0,1],highlights:[-1,1],shadows:[-1,1]};
     Object.keys(DEFAULTS).forEach(function(k){if(input&&Object.prototype.hasOwnProperty.call(input,k))o[k]=input[k];});
     Object.keys(ranges).forEach(function(k){
       if(typeof o[k]!=="number"||!Number.isFinite(o[k])) throw Error("Invalid setting: "+k);
@@ -327,6 +328,7 @@
     if(model && ["exposure","temperature","tint"].some(function(k){return Math.abs(model.correction[k]-o[k])>0.000001;}))
       throw Error("Correction changed: refit the match before exporting");
     var shift=o.shifter.some(function(p){return p[0]!==0||p[1]!==0;});
+    var tone=o.highlights!==0||o.shadows!==0;  // skipped when neutral so AE/Premiere output stays bit-identical
     var look=LOOKS[o.look],film=STOCKS[o.stock],normalize=CM.create(o.inputProfile),expand=CM.PROFILES[o.inputProfile].scene;
     var refKnots=model?boundedKnots(model.source.quantiles,model.reference.quantiles):null;
     if(matchStage)return function(base){
@@ -367,6 +369,8 @@
       c[2]=c[2]*sat+mix(look.shadow[1],look.highlight[1],t);
       if(shift)c=applyShifter(c,o.shifter);
       c[0]=(c[0]-0.5)*o.contrast*look.contrast+0.5;
+      // Highlights/Shadows: L lift weighted toward bright/dark tones. Mirrored in core.cpp.
+      if(tone)c[0]+=0.15*o.highlights*smooth(0.4,1,c[0])+0.15*o.shadows*(1-smooth(0,0.6,c[0]));
       c=stock(c,film,o.stockAmount);
       c[0]=mix(c[0],o.fade+(1-o.fade)*c[0],1);
       if(o.shoulder>0&&c[0]>0.65)c[0]=mix(c[0],0.65+0.35*(1-Math.exp(-(c[0]-0.65)/0.35)),o.shoulder);

@@ -234,11 +234,12 @@ Color apply_shifter(Color c,const std::array<std::array<double,2>,8>& bands) {
     return {c[0],clamp((c[1]*cs-c[2]*sn)*k2,-.3,.3),clamp((c[1]*sn+c[2]*cs)*k2,-.3,.3)};
 }
 // Lookups and per-frame constants resolved once per render, not per pixel.
-struct Prepared { const Look& look; const InputProfile& profile; const Stock& stock; Gains gains; Knots knots; bool shift; };
+struct Prepared { const Look& look; const InputProfile& profile; const Stock& stock; Gains gains; Knots knots; bool shift; bool tone; };
 Prepared prepare(const Recipe& r) {
     const auto& s=r.settings;return {look_for(s.look),profile_for(s.input_profile),stock_for(s.stock),gains_for(s),
         bounded_knots(r.model.source,r.model.reference),
-        std::any_of(s.shifter.begin(),s.shifter.end(),[](const auto& b){return b[0]!=0||b[1]!=0;})};
+        std::any_of(s.shifter.begin(),s.shifter.end(),[](const auto& b){return b[0]!=0||b[1]!=0;}),
+        s.highlights!=0||s.shadows!=0};
 }
 Color apply_color(Color rgb,const Recipe& r,const Prepared& p) {
     const auto& s=r.settings;const auto& look=p.look;const auto base=to_lab(correct(normalize_input(rgb,p.profile),p.gains));auto c=base;
@@ -272,6 +273,7 @@ Color apply_color(Color rgb,const Recipe& r,const Prepared& p) {
     c[2]=c[2]*sat+mix(look.shadow[1],look.highlight[1],t);
     if(p.shift)c=apply_shifter(c,s.shifter);  // skipped when neutral: its +-0.3 clamp would alter output
     c[0]=(c[0]-.5)*s.contrast*look.contrast+.5;
+    if(p.tone)c[0]+=.15*s.highlights*smooth(.4,1,c[0])+.15*s.shadows*(1-smooth(0,.6,c[0]));  // mirrors engine.js Highlights/Shadows
     c=apply_stock(c,p.stock,s.stock_amount);
     c[0]=s.fade+(1-s.fade)*c[0];
     if(s.shoulder>0&&c[0]>.65)c[0]=mix(c[0],.65+.35*(1-std::exp(-(c[0]-.65)/.35)),s.shoulder);
@@ -442,6 +444,7 @@ void validate(const Recipe& r) {
     check_range(s.shoulder,0,1,"Invalid shoulder");(void)look_for(s.look);(void)profile_for(s.input_profile);
     (void)stock_for(s.stock);check_range(s.stock_amount,0,1,"Invalid stock amount");(void)output_for(s.output);
     for(const auto& b:s.shifter)if(!std::isfinite(b[0])||!std::isfinite(b[1])||std::abs(b[0])>.5||std::abs(b[1])>1)throw std::invalid_argument("Invalid shifter");
+    if(!(std::abs(s.highlights)<=1&&std::abs(s.shadows)<=1))throw std::invalid_argument("Invalid tone");
     if(r.model.enabled) {
         check_correction(r.model.correction);check_distribution(r.model.source);check_distribution(r.model.reference);
         if(r.model.has_hue)for(const auto& h:r.model.hue)

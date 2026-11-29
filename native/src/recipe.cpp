@@ -23,7 +23,7 @@ Recipe read_recipe(const std::string& text) {
     if(text.size()>65536)throw std::invalid_argument("Native recipe exceeds 64 KB");
     std::istringstream in(text);in.imbue(std::locale::classic());
     token(in,"ODYGRADE_NATIVE");const auto version=number(in);
-    if(version!=1&&version!=2&&version!=3&&version!=4&&version!=5&&version!=6&&version!=7&&version!=8&&version!=9)throw std::invalid_argument("Unsupported native recipe version");
+    if(version!=1&&version!=2&&version!=3&&version!=4&&version!=5&&version!=6&&version!=7&&version!=8&&version!=9&&version!=10)throw std::invalid_argument("Unsupported native recipe version");
     Recipe r;auto& s=r.settings;auto& f=r.film;
     token(in,"settings");s.strength=number(in);s.exposure=number(in);s.temperature=number(in);s.tint=number(in);
     s.contrast=number(in);s.saturation=number(in);s.preserve_skin=number(in);s.fade=number(in);s.shoulder=number(in);
@@ -33,6 +33,8 @@ Recipe read_recipe(const std::string& text) {
     if(version>=8){token(in,"output");if(!(in>>s.output))throw std::invalid_argument("Missing output");}
     if(version>=9){token(in,"shifter");for(auto& b:s.shifter){b[0]=number(in);b[1]=number(in);
         if(std::abs(b[0])>.5||std::abs(b[1])>1)throw std::invalid_argument("Invalid shifter");}}
+    if(version>=10){token(in,"tone");s.highlights=number(in);s.shadows=number(in);
+        if(!(std::abs(s.highlights)<=1&&std::abs(s.shadows)<=1))throw std::invalid_argument("Invalid tone");}
     token(in,"model");const auto enabled=number(in);if(enabled!=0&&enabled!=1)throw std::invalid_argument("Invalid model flag");
     r.model.enabled=enabled==1;
     if(r.model.enabled) {

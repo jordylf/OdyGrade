@@ -13,9 +13,11 @@
     // (skin flag 2) so older effects fail with a clear version error. Other grades keep v5-v7.
     var shift=s.shifter.some(function(p){return p[0]!==0||p[1]!==0;});
     // v9 = v8 (output line, hue flag) plus a shifter line; used only when a shifter value is set.
-    var v=shift?9:s.output!=='sdr'||r.model&&r.model.skin&&r.model.skin.face?8:r.model&&r.model.hue?7:r.model&&r.model.skin?6:5;
+    var tone=s.highlights!==0||s.shadows!==0;
+    // v10 = v9 plus a tone line (highlights shadows); used only when either is non-zero (shifter line is then always written).
+    var v=tone?10:shift?9:s.output!=='sdr'||r.model&&r.model.skin&&r.model.skin.face?8:r.model&&r.model.hue?7:r.model&&r.model.skin?6:5;
     var lines=['ODYGRADE_NATIVE '+v,'settings '+[s.strength,s.exposure,s.temperature,s.tint,
-      s.contrast,s.saturation,s.preserveSkin,s.fade,s.shoulder].join(' '),'look '+s.look,'profile '+s.inputProfile,'stock '+s.stock+' '+s.stockAmount].concat(v>=8?['output '+s.output]:[],v===9?['shifter '+s.shifter.reduce(function(x,p){return x.concat(p);},[]).join(' ')]:[],['model '+(r.model?1:0)]);
+      s.contrast,s.saturation,s.preserveSkin,s.fade,s.shoulder].join(' '),'look '+s.look,'profile '+s.inputProfile,'stock '+s.stock+' '+s.stockAmount].concat(v>=8?['output '+s.output]:[],v>=9?['shifter '+s.shifter.reduce(function(x,p){return x.concat(p);},[]).join(' ')]:[],v>=10?['tone '+s.highlights+' '+s.shadows]:[],['model '+(r.model?1:0)]);
     function distribution(d){
       // v3: chroma tail p90 p99, or -1 -1 for models fitted before it existed.
       return d.quantiles.concat(d.zones.reduce(function(values,z){return values.concat([z.a,z.b,z.sa,z.sb]);},[]),d.chroma||[-1,-1]).join(' ');
