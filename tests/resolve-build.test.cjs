@@ -54,17 +54,6 @@ test('main.js navigation, sender and init hardening',()=>{
  const m=fs.readFileSync(path.join(root,'resolve','plugin','main.js'),'utf8');
  for(const s of ['will-navigate','setWindowOpenHandler','senderFrame','ok: false','resolvePromise'])assert.ok(m.includes(s),s);
 });
-test('which validator, bridge and IPC carry the film-only toggle',async()=>{
- const v=require('../resolve/plugin/validate.js');
- assert.equal(v.checkWhich('all'),'all');assert.equal(v.checkWhich('film'),'film');
- for(const w of ['match',1,undefined,null,''])assert.throws(()=>v.checkWhich(w),/Invalid request/);
- let got;const b=loadBridge({setEnabled:async(...a)=>{got=a;return {ok:true,value:{ok:true}};}});
- await b.setEnabled(false,'film');assert.deepEqual(got,[false,'film']);
- await b.setEnabled(true);assert.deepEqual(got,[true,'all']);
- const rp=n=>fs.readFileSync(path.join(root,'resolve','plugin',n),'utf8');
- assert.ok(rp('preload.js').includes("(on, which) => ipcRenderer.invoke('ody:setEnabled', on, which)"));
- assert.ok(rp('main.js').includes('v.checkWhich('));
-});
 test('resolve release zip excludes Blackmagic binary',{skip:!sdkOk&&'SDK absent'},()=>{
  const out=fs.mkdtempSync(path.join(os.tmpdir(),'ody-zip-')),v=require('../package.json').version,top='OdyGrade-Resolve-'+v;
  const run=()=>cp.spawnSync(process.execPath,[path.join(root,'tools','release-resolve.cjs'),out],{cwd:root,encoding:'utf8'});
@@ -76,4 +65,31 @@ test('resolve release zip excludes Blackmagic binary',{skip:!sdkOk&&'SDK absent'
  assert.ok(list.every(f=>f.startsWith(top+'/')),'single top folder');
  assert.notEqual(run().status,0,'refuses to overwrite');
  fs.rmSync(out,{recursive:true,force:true});
+});
+test('validators reject out-of-range balance, extra keys, bad switch names',()=>{
+ const v=require('../resolve/plugin/validate.js'),bad=(f,...a)=>assert.throws(()=>f(...a),/Invalid request/);
+ const ok={exposure:0,contrast:1,temperature:0,tint:0,saturation:1};
+ assert.deepEqual(v.checkBalance(ok),ok);
+ assert.deepEqual(v.checkBalance({exposure:-4,contrast:1.8,temperature:1,tint:-1,saturation:2}),{exposure:-4,contrast:1.8,temperature:1,tint:-1,saturation:2});
+ for(const [k,x] of [['exposure',4.01],['exposure',-5],['contrast',0.4],['contrast',1.9],['temperature',1.1],['tint',-1.1],['saturation',-0.1],['saturation',2.1],['exposure','1'],['exposure',NaN],['exposure',Infinity],['tint',null]])bad(v.checkBalance,{...ok,[k]:x});
+ bad(v.checkBalance,{...ok,extra:1});bad(v.checkBalance,{exposure:0});bad(v.checkBalance,null);bad(v.checkBalance,[]);bad(v.checkBalance,'x');
+ assert.equal(v.checkTone(-1),-1);assert.equal(v.checkTone(1),1);
+ for(const t of [1.01,-1.01,'0',NaN,undefined,null])bad(v.checkTone,t);
+ for(const n of ['nr','glow','film'])assert.equal(v.checkSwitch(n),n);
+ for(const n of ['match','all','','NR',1,undefined,'__proto__'])bad(v.checkSwitch,n);
+ assert.equal(v.checkWhich,undefined);
+});
+test('bridge and IPC carry the new Resolve calls',async()=>{
+ const got={};const mk=n=>async(...a)=>{got[n]=a;return {ok:true,value:{ok:true}};};
+ const names=['setBalance','setSkinTone','setSwitch','restoreOriginal','saveStill','setEnabled'];
+ const b=loadBridge(Object.fromEntries(names.map(n=>[n,mk(n)])));
+ const bal={exposure:1,contrast:1,temperature:0,tint:0,saturation:1};
+ await b.setBalance(bal);await b.setSkinTone(0.5);await b.setSwitch('nr',1);await b.restoreOriginal();await b.saveStill();await b.setEnabled(false,'film');
+ assert.deepEqual(got.setBalance,[bal]);assert.deepEqual(got.setSkinTone,[0.5]);assert.deepEqual(got.setSwitch,['nr',true]);
+ assert.deepEqual(got.restoreOriginal,[]);assert.deepEqual(got.saveStill,[]);assert.deepEqual(got.setEnabled,[false]);
+ const rp=n=>fs.readFileSync(path.join(root,'resolve','plugin',n),'utf8');
+ for(const n of names)assert.ok(rp('preload.js').includes("'ody:"+n+"'"),n);
+ const m=rp('main.js');
+ for(const s of ['v.checkBalance(','v.checkTone(','v.checkSwitch(','TEMPLATE, v.checkBool(confirmed, \'confirmed\'), TMP_DIR'])assert.ok(m.includes(s),s);
+ assert.ok(!m.includes('checkWhich'));
 });

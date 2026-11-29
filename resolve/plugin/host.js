@@ -2,19 +2,27 @@
 // Main-process logic for the Resolve plugin. No Electron import; paths are supplied by the caller.
 // SAFETY: never create/load/close/save/switch/delete projects or timelines. Only GetCurrentProject is used.
 const fs=require('node:fs'),path=require('node:path');
-const MATCH='OdyGrade Match',FILM='OdyGrade Film',SCRATCH='OdyGrade Scratch';
+const cdl=require('./cdl.js');
+const LABELS=['OdyGrade NR','OdyGrade Match','OdyGrade Balance','OdyGrade Skin','OdyGrade Glow','OdyGrade Film','OdyGrade Out'];
+const [NR,MATCH,BALANCE,SKIN,GLOW,FILM]=LABELS,SCRATCH='OdyGrade Scratch';
+const SWITCH={nr:NR,glow:GLOW,film:FILM};
+const unknown=()=>({nr:null,glow:null,film:null});
 // counter is time-seeded so a new session never reuses a name an older session may have bound to a clip.
-// written: files THIS session wrote (only these are ever deleted). files: itemId -> current file.
-const state={item:null,id:null,name:null,counter:Date.now(),on:{match:true,film:true},files:new Map(),written:new Set()};
+// written: files THIS session wrote (only these are ever deleted). files: itemId -> current LUT file.
+// sws: itemId -> switch states (true/false/null=unknown; Resolve has no enable getter). orig: itemId -> saved original DRX.
+// all: false while Before/After has the whole tree off.
+const state={item:null,id:null,name:null,counter:Date.now(),all:true,sws:new Map(),orig:new Map(),files:new Map(),written:new Set()};
+const sw=()=>{if(!state.sws.has(state.id))state.sws.set(state.id,unknown());return state.sws.get(state.id);};
 
 const project=async r=>(await r.GetProjectManager()).GetCurrentProject();
 async function pin(r){
  const p=await project(r),tl=p&&await p.GetCurrentTimeline(),item=tl&&await tl.GetCurrentVideoItem();
  if(!item)throw new Error('Open the Color page and put the playhead on a clip.');
  const id=String(await item.GetUniqueId());
- if(id!==state.id)state.on={match:true,film:true};
+ if(id!==state.id)state.all=true;
  state.item=item;state.id=id;state.name=await item.GetName();
- return {clipName:state.name,itemId:id};
+ const g=await item.GetNodeGraph();
+ return {clipName:state.name,itemId:id,hasTree:!!g&&!!(await find(g,BALANCE)),switches:{...sw()}};
 }
 async function graph(r){
  if(!state.item)await pin(r);
@@ -27,13 +35,14 @@ async function find(g,label){ // 1-based node index, or 0
  for(let i=1;i<=n;i++)if(await g.GetNodeLabel(i)===label)return i;
  return 0;
 }
-// [[index,key]] for the Resolve nodes OdyGrade owns; which is "all" or "film".
-async function nodes(g,which='all'){
- const ls=which==='film'?[[FILM,'film']]:[[MATCH,'match'],[FILM,'film']];
- return (await Promise.all(ls.map(async([l,k])=>[await find(g,l),k]))).filter(x=>x[0]);
+// [[index,label]] for the OdyGrade nodes present in the graph.
+async function nodes(g){
+ return (await Promise.all(LABELS.map(async l=>[await find(g,l),l]))).filter(x=>x[0]);
 }
-// No known enable getter in the API: fall back to the last value setEnabled applied (default true).
-const wasEnabled=async(g,i,k)=>typeof g.GetNodeEnabled==='function'?!!(await g.GetNodeEnabled(i)):state.on[k];
+// What the panel wants a node to be: everything off under Before/After, else its switch (unknown counts as on).
+const wanted=l=>state.all&&Object.keys(SWITCH).every(k=>SWITCH[k]!==l||sw()[k]!==false);
+// No known enable getter in the API: fall back to the wanted state.
+const wasEnabled=async(g,i,l)=>typeof g.GetNodeEnabled==='function'?!!(await g.GetNodeEnabled(i)):wanted(l);
 const rmFile=f=>{try{if(fs.lstatSync(f).isFile())fs.rmSync(f,{force:true});}catch{}};
 
 async function info(r){
@@ -41,12 +50,17 @@ async function info(r){
  return {name:await r.GetProductName(),version:await r.GetVersionString(),project:name,
   colorScience:await p.GetSetting('colorScienceMode'),scratch:name===SCRATCH};
 }
-async function capture(r,tmpDir){
+// Returns {g,p,tl}; refuses when the playhead is no longer on the pinned clip.
+async function onPinned(r){
  const g=await graph(r),p=await project(r),tl=await p.GetCurrentTimeline(),cur=tl&&await tl.GetCurrentVideoItem();
  if(!cur||String(await cur.GetUniqueId())!==state.id)
   throw new Error(`Move the playhead back to ${state.name}, or pin this clip again.`);
+ return {g,p,tl};
+}
+async function capture(r,tmpDir){
+ const {g,p}=await onPinned(r);
  const idx=await nodes(g),prev=[];
- for(const [i,k] of idx)prev.push([i,await wasEnabled(g,i,k)]);
+ for(const [i,l] of idx)prev.push([i,await wasEnabled(g,i,l)]);
  let err,out,restoreErr;
  try{
   for(const [i] of idx)await g.SetNodeEnabled(i,false);
@@ -59,11 +73,63 @@ async function capture(r,tmpDir){
  if(restoreErr)throw restoreErr;
  return out;
 }
-async function ensureNodes(r,templatePath,confirmed){
+const origPrefix=()=>`odygrade-orig-${state.id}`;
+// Saves the pinned clip's whole grade as a DRX (via a temporary gallery still, deleted right after export).
+async function saveOriginal(r,tmpDir){
+ const {p,tl}=await onPinned(r),prefix=origPrefix();
+ fs.mkdirSync(tmpDir,{recursive:true});
+ const mine=f=>f.startsWith(prefix+'_')&&f.endsWith('.drx');
+ for(const f of fs.readdirSync(tmpDir))if(mine(f))rmFile(path.join(tmpDir,f)); // never restore a stale original
+ const album=await (await p.GetGallery()).GetCurrentStillAlbum();
+ const still=await tl.GrabStill();
+ if(!still)throw new Error('Resolve could not grab a still of the current grade.');
+ let ok;
+ try{ok=await album.ExportStills([still],tmpDir,prefix,'drx');}finally{await album.DeleteStills([still]);}
+ const f=fs.readdirSync(tmpDir).filter(mine).map(n=>path.join(tmpDir,n)).sort((a,b)=>fs.statSync(b).mtimeMs-fs.statSync(a).mtimeMs)[0];
+ if(!ok||!f)throw new Error('Resolve could not save the original grade.');
+ state.orig.set(state.id,f);
+ return {file:f};
+}
+async function restoreOriginal(r){
+ const {g}=await onPinned(r),f=state.orig.get(state.id);
+ if(!f||!fs.existsSync(f))throw new Error('Nothing to restore for this clip.');
+ if(!(await g.ApplyGradeFromDRX(f,0)))throw new Error('Resolve could not restore the original grade.');
+ state.sws.set(state.id,unknown());state.all=true;
+ return {ok:true};
+}
+async function saveStill(r){
+ const {tl}=await onPinned(r);
+ // The still stays in the user's current album on purpose.
+ if(!(await tl.GrabStill()))throw new Error('Resolve could not grab a still.');
+ return {ok:true};
+}
+async function ensureNodes(r,templatePath,confirmed,tmpDir){
  const g=await graph(r);
- if(await find(g,MATCH))return {ok:true};
+ if(await find(g,BALANCE))return {ok:true}; // Match+Film alone is a first-build clip: no tree
  if(!confirmed)return {needsConfirm:true};
+ await saveOriginal(r,tmpDir);
  if(!(await g.ApplyGradeFromDRX(templatePath,0)))throw new Error('Resolve could not apply the OdyGrade node template.');
+ const s={nr:false,glow:false,film:true};
+ for(const k of Object.keys(s)){
+  const i=await find(g,SWITCH[k]);
+  if(!i||!(await g.SetNodeEnabled(i,s[k])))throw new Error('Resolve could not set up the OdyGrade nodes.');
+ }
+ state.sws.set(state.id,s);state.all=true;
+ return {ok:true};
+}
+async function setCdl(r,label,make){
+ const g=await graph(r),i=await find(g,label);
+ if(!i)throw new Error(`${label} node not found. Add the nodes first.`);
+ if(!(await state.item.SetCDL(make(String(i)))))throw new Error('Resolve rejected the CDL.');
+ return {ok:true};
+}
+const setBalance=(r,v)=>setCdl(r,BALANCE,i=>cdl.balance(i,v));
+const setSkinTone=(r,t)=>setCdl(r,SKIN,i=>cdl.skin(i,t));
+async function setSwitch(r,name,on){
+ const g=await graph(r),l=SWITCH[name],i=await find(g,l);
+ if(!i)throw new Error(`${l} node not found. Add the nodes first.`);
+ if(state.all&&!(await g.SetNodeEnabled(i,!!on)))throw new Error('Resolve could not change the node.');
+ sw()[name]=!!on;
  return {ok:true};
 }
 async function applyGrade(r,cubeText,lutRoot){
@@ -78,9 +144,11 @@ async function applyGrade(r,cubeText,lutRoot){
  state.files.set(state.id,file);
  return {file};
 }
-async function setEnabled(r,on,which='all'){
+// Before/After: off disables the whole tree; on restores each node to its switch (unknown = on).
+async function setEnabled(r,on){
  const g=await graph(r);
- for(const [i,k] of await nodes(g,which)){await g.SetNodeEnabled(i,!!on);state.on[k]=!!on;}
+ state.all=!!on;
+ for(const [i,l] of await nodes(g))await g.SetNodeEnabled(i,wanted(l));
  return {ok:true};
 }
 // Deletes only cubes this session wrote and no longer references; earlier sessions' files may still be bound to clips.
@@ -93,4 +161,4 @@ async function cleanup(lutRoot){
  }
  return {removed};
 }
-module.exports={info,pin,capture,ensureNodes,applyGrade,setEnabled,cleanup};
+module.exports={LABELS,info,pin,capture,saveOriginal,restoreOriginal,saveStill,ensureNodes,setBalance,setSkinTone,setSwitch,applyGrade,setEnabled,cleanup};

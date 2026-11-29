@@ -16,6 +16,11 @@ window.OdyBridge=(function(){
   pin:function(){return call("pin");},
   ensureNodes:function(confirmed){return call("ensureNodes",[!!confirmed]);},
   applyGrade:function(cubeText){return call("applyGrade",[cubeText]);},
-  setEnabled:function(on,which){return call("setEnabled",[!!on,which||"all"]);},
+  setEnabled:function(on){return call("setEnabled",[!!on]);},
+  setBalance:function(values){return call("setBalance",[values]);},
+  setSkinTone:function(tone){return call("setSkinTone",[tone]);},
+  setSwitch:function(name,on){return call("setSwitch",[name,!!on]);},
+  restoreOriginal:function(){return call("restoreOriginal");},
+  saveStill:function(){return call("saveStill");},
   apply:function(){return Promise.reject(Error("In Resolve, use Create Grade."));}};
 })();

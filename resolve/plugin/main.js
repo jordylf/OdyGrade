@@ -43,9 +43,14 @@ function register() {
     const { path: file } = await host.capture(await getResolve(), TMP_DIR);
     return { dataUrl: await v.pngDataUrl(file) };
   });
-  h('ensureNodes', async (confirmed) => host.ensureNodes(await getResolve(), TEMPLATE, v.checkBool(confirmed, 'confirmed')));
+  h('ensureNodes', async (confirmed) => host.ensureNodes(await getResolve(), TEMPLATE, v.checkBool(confirmed, 'confirmed'), TMP_DIR));
+  h('setBalance', async (values) => host.setBalance(await getResolve(), v.checkBalance(values)));
+  h('setSkinTone', async (tone) => host.setSkinTone(await getResolve(), v.checkTone(tone)));
+  h('setSwitch', async (name, on) => host.setSwitch(await getResolve(), v.checkSwitch(name), v.checkBool(on, 'on')));
+  h('restoreOriginal', async () => host.restoreOriginal(await getResolve()));
+  h('saveStill', async () => host.saveStill(await getResolve()));
   h('applyGrade', async (cubeText) => host.applyGrade(await getResolve(), v.checkCube(cubeText), LUT_ROOT));
-  h('setEnabled', async (on, which) => host.setEnabled(await getResolve(), v.checkBool(on, 'on'), v.checkWhich(which === undefined ? 'all' : which)));
+  h('setEnabled', async (on) => host.setEnabled(await getResolve(), v.checkBool(on, 'on')));
   h('save', async (text, kind) => {
     v.checkText(text); v.checkKind(kind);
     const r = await dialog.showSaveDialog({ title: 'Save OdyGrade file', defaultPath: 'OdyGrade.' + kind, filters: [{ name: kind, extensions: [kind] }] });
