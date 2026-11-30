@@ -4,7 +4,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const root=path.join(__dirname,'..'),plugin=path.join(root,'resolve','plugin'),ui=path.join(plugin,'ui');
 const read=f=>fs.readFileSync(f,'utf8');
 const ids=('ref refName brand profile strength separateSkin protectSkin create progress progressPct status restore toGrade '+
- 'exposure highlights shadows contrast temperature tint saturation band shiftHue shiftSat skinTone filmLook '+
+ 'exposure highlights shadows contrast temperature tint saturation band shiftHue shiftSat skinTone filmLook filmStock '+
  'swNR swGlow swFilm beforeAfter still reset toMatch').split(' ');
 test('panel has every control id listed in the plan',()=>{
  const html=read(path.join(ui,'index.html'));
@@ -28,4 +28,9 @@ test('ui.css has no hex colours outside a :root block that reuses src/style.css 
 test('confirm message mentions restore',()=>{
  const js=read(path.join(ui,'ui.js'));
  assert.ok(js.includes("OdyGrade will replace this clip's grade with its seven nodes. Your current grade is saved and can be restored. Continue?"));
+});
+test('grade controls without a pinned grade say so instead of doing nothing',()=>{
+ const js=read(path.join(ui,'ui.js'));
+ assert.ok(js.includes('Press Create Grade first.'));
+ assert.ok(!/await B\.pin\(\)/.test(js),'no re-pin after Create Grade');
 });

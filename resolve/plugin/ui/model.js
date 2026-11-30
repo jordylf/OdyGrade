@@ -16,7 +16,7 @@ var CAMERAS=[
 function defaults(){
  return {profile:"srgb",strength:70,separateSkin:true,protectSkin:true,
   exposure:0,highlights:0,shadows:0,contrast:1,temperature:0,tint:0,saturation:1,
-  band:0,shifter:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]],skinTone:0,filmLook:0,look:"neutral",stock:"none"};
+  band:0,shifter:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]],skinTone:0,filmLook:0,look:"neutral",stock:"print"};
 }
 // The Balance five live only in the CDL, so the LUT is built neutral for them.
 function lutSettings(s){

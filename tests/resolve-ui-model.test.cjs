@@ -29,3 +29,10 @@ test('protect skin maps to 0.65 / 0',()=>{
 test('strength percent maps to 0..1',()=>{
  for(const [p,v] of [[0,0],[70,0.7],[100,1]])assert.equal(M.lutSettings(Object.assign(M.defaults(),{strength:p})).strength,v);
 });
+test('default stock is print and Film Look changes the LUT',()=>{
+ const d=M.defaults();assert.equal(d.stock,'print');assert.equal(d.filmLook,0);
+ const img=(r,g,b)=>{const w=16,h=16,data=new Uint8ClampedArray(w*h*4);for(let i=0;i<w*h;i++){const t=i/(w*h);data.set([Math.round(r*t)+20,Math.round(g*t)+20,Math.round(b*t)+20,255],i*4);}return {width:w,height:h,data};};
+ const model=E.fit(img(200,150,100),img(120,160,220),Object.assign(M.lutSettings(d),M.fitOptions(d)));
+ const at=v=>E.cube(model,M.lutSettings(Object.assign(M.defaults(),{filmLook:v})),17);
+ assert.notEqual(at(0),at(1));
+});

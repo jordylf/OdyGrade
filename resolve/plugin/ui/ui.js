@@ -21,9 +21,10 @@ var skin=LA.createScheduler(quiet(function(v){return B.setSkinTone(v);}),30);
 var lut=LA.createScheduler(quiet(function(p){return B.applyGrade(E.cube(p.model,p.settings,33));}),150);
 // The LUT keeps the profile the model was fitted with; a new profile takes effect on the next Create Grade.
 function lutFor(m){return Object.assign(M.lutSettings(s),{inputProfile:m.inputProfile});}
-function applyBalance(){if(pinned)balance.schedule(M.balanceValues(s));}
-function applySkin(){if(pinned)skin.schedule(s.skinTone);}
-function applyLut(){if(pinned&&model)lut.schedule({model:model,settings:lutFor(model)});}
+function ready(){if(pinned&&model)return true;if(model||!$("pageGrade").hidden)status("Press Create Grade first.",true);return false;}
+function applyBalance(){if(ready())balance.schedule(M.balanceValues(s));}
+function applySkin(){if(ready())skin.schedule(s.skinTone);}
+function applyLut(){if(ready())lut.schedule({model:model,settings:lutFor(model)});}
 function flushAll(){return Promise.all([balance.flush(),skin.flush(),lut.flush()]);}
 
 // Images: decode to ImageData via canvas (same pattern as src/app.js).
@@ -41,7 +42,7 @@ function pixels(img,maxSize){
 function out(id){var o=$(id).parentElement.querySelector("output");if(o)o.textContent=Number($(id).value).toFixed(2);}
 function sync(){
  BALANCE.concat(LUT,["skinTone"]).forEach(function(k){$(k).value=s[k];out(k);});
- $("strength").value=$("strengthValue").value=s.strength;
+ $("strength").value=$("strengthValue").value=s.strength;$("filmStock").value=s.stock;
  $("separateSkin").checked=s.separateSkin;$("protectSkin").checked=s.protectSkin;
  $("band").value=String(s.band);$("shiftHue").value=s.shifter[s.band][0];$("shiftSat").value=s.shifter[s.band][1];out("shiftHue");out("shiftSat");
 }
@@ -69,11 +70,15 @@ async function create(){
     model=fitted;await progress(100);
    }});
   if(r.cancelled){status("Cancelled. The clip's grade was not changed.");return;}
-  var p=await B.pin();showSwitches(p.switches);
-  status(["Grade created on "+p.clipName+"."].concat(fitted.warnings||[]).join(" "));
+  // No re-pin: the playhead may have moved during the fit. Use the clip createGrade pinned.
+  showSwitches(r.replaced?{nr:false,glow:false,film:true}:r.clip.switches);
+  status(["Grade created on "+r.clip.clipName+"."].concat(fitted.warnings||[]).join(" "));
   $("toGrade").hidden=false;page("grade");
  }catch(e){fail(e);}
- finally{busy=false;$("progress").hidden=true;buttons();}
+ finally{
+  busy=false;$("progress").hidden=true;buttons();
+  if(!pinned){$("toGrade").hidden=true;page("match");} // cancelled or failed: no live grade to edit
+ }
 }
 
 // Match page
@@ -112,6 +117,8 @@ function bind(k,apply){$(k).addEventListener("input",function(){s[k]=Number(this
 BALANCE.forEach(function(k){bind(k,applyBalance);});
 LUT.forEach(function(k){bind(k,applyLut);});
 bind("skinTone",applySkin);
+Object.keys(E.STOCKS).forEach(function(k){if(k!=="none")option($("filmStock"),k,E.STOCKS[k].name);});
+$("filmStock").addEventListener("change",function(){s.stock=this.value;applyLut();});
 $("band").addEventListener("change",function(){s.band=Number(this.value);sync();});
 ["shiftHue","shiftSat"].forEach(function(id,j){$(id).addEventListener("input",function(){s.shifter[s.band][j]=Number(this.value);out(id);applyLut();});});
 Object.keys(SW).forEach(function(k){$(SW[k]).addEventListener("change",function(){

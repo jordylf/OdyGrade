@@ -32,7 +32,7 @@ test('a failing apply rejects flush but the scheduler keeps working',async()=>{
 // createGrade sequencing: pinned stays false unless pin, ensureNodes and the first apply all succeed.
 function rig({needsConfirm=false,confirmYes=true,ensureFails=false,applyFails=false}={}){
  const log=[];let pinned=true;
- const bridge={pin:async()=>{log.push('pin');},ensureNodes:async c=>{log.push('ensure'+c);if(ensureFails)throw Error('nodes boom');return needsConfirm&&!c?{needsConfirm:true}:{ok:true};}};
+ const bridge={pin:async()=>{log.push('pin');return {clipName:'A',itemId:'1',hasTree:!needsConfirm,switches:{nr:null,glow:null,film:null}};},ensureNodes:async c=>{log.push('ensure'+c);if(ensureFails)throw Error('nodes boom');return needsConfirm&&!c?{needsConfirm:true}:{ok:true};}};
  const o={bridge,message:'Replace it? It can be restored.',confirm:m=>{log.push('confirm');r.asked=m;return confirmYes;},setPinned:v=>{pinned=v;log.push('pinned='+v);},
   flush:async()=>{log.push('flush');},fit:async()=>{log.push('fit');},
   apply:async()=>{log.push('apply');if(applyFails)throw Error('apply boom');}};
@@ -40,7 +40,7 @@ function rig({needsConfirm=false,confirmYes=true,ensureFails=false,applyFails=fa
 }
 const {createGrade}=require('../src/live-apply.js');
 test('createGrade unpins and flushes before pinning, pins only after the first apply',async()=>{
- const r=rig();assert.deepEqual(await createGrade(r.o),{cancelled:false});
+ const r=rig();const res=await createGrade(r.o);assert.equal(res.cancelled,false);assert.equal(res.clip.clipName,'A');assert.equal(res.replaced,false);
  assert.deepEqual(r.log,['pinned=false','flush','pin','ensurefalse','fit','apply','pinned=true']);
 });
 test('createGrade with a node confirm asks once and then adds the nodes',async()=>{
@@ -59,4 +59,8 @@ test('throwing ensureNodes or apply leaves pinned false',async()=>{
 });
 test('createGrade uses the supplied message',async()=>{
  const r=rig({needsConfirm:true});await createGrade(r.o);assert.equal(r.asked,'Replace it? It can be restored.');
+});
+test('createGrade returns the clip it pinned and whether the tree was replaced',async()=>{
+ const r=rig({needsConfirm:true});const res=await createGrade(r.o);
+ assert.equal(res.clip.clipName,'A');assert.equal(res.replaced,true);assert.equal(r.log.filter(x=>x==='pin').length,1);
 });
