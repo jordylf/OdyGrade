@@ -35,7 +35,7 @@ async function createGrade(o){
  var clip=await o.bridge.pin();
  var r=await o.bridge.ensureNodes(false);
  if(r.needsConfirm){
-  if(!o.confirm(o.message))return {cancelled:true};
+  if(!(await o.confirm(o.message)))return {cancelled:true};
   await o.bridge.ensureNodes(true);
  }
  await o.fit();await o.apply();o.setPinned(true);

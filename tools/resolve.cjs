@@ -13,7 +13,7 @@ function build(){
  fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
  const cp=(a,b)=>fs.cpSync(path.join(root,a),path.join(out,b),{recursive:true});
  for(const f of fs.readdirSync(path.join(root,'resolve','plugin')))cp('resolve/plugin/'+f,f);
- const ver=require('../package.json').version;
+ const pk=require('../package.json'),ver=pk.resolveVersion||pk.version; // Resolve ships on its own version line
  for(const f of ['manifest.xml','package.json']){const p=path.join(out,f);fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace(/(<Version>)[^<]*|("version":\s*")[^"]*/,(m,a,b)=>(a||b)+ver));}
  // ui/index.html loads ../src/*.js; the AE panel (root index.html) is not staged.
  cp('src','src');cp('assets','assets');cp('resolve/OdyFilm.dctl','OdyFilm.dctl');

@@ -7,6 +7,7 @@ const LABELS=['OdyGrade NR','OdyGrade Match','OdyGrade Balance','OdyGrade Skin',
 const [NR,MATCH,BALANCE,SKIN,GLOW,FILM]=LABELS,SCRATCH='OdyGrade Scratch';
 const SWITCH={nr:NR,glow:GLOW,film:FILM};
 const unknown=()=>({nr:null,glow:null,film:null});
+const DEFAULTS={nr:false,glow:false,film:true}; // template defaults after Create Grade
 // counter is time-seeded so a new session never reuses a name an older session may have bound to a clip.
 // written: files THIS session wrote (only these are ever deleted). files: itemId -> current LUT file.
 // sws: itemId -> switch states (true/false/null=unknown; Resolve has no enable getter). orig: itemId -> saved original DRX.
@@ -19,7 +20,10 @@ async function pin(r){
  const p=await project(r),tl=p&&await p.GetCurrentTimeline(),item=tl&&await tl.GetCurrentVideoItem();
  if(!item)throw new Error('Open the Color page and put the playhead on a clip.');
  const id=String(await item.GetUniqueId());
- if(id!==state.id)state.all=true;
+ if(id!==state.id){ // Before/After is per clip: never leave the clip we are leaving switched off
+  if(!state.all&&state.item){state.all=true;try{await applyAll(state.item);}catch{}} // best effort: the old clip may be gone
+  state.all=true;
+ }
  state.item=item;state.id=id;state.name=await item.GetName();
  const g=await item.GetNodeGraph();
  return {clipName:state.name,itemId:id,hasTree:!!g&&!!(await find(g,BALANCE)),switches:{...sw()}};
@@ -39,8 +43,10 @@ async function find(g,label){ // 1-based node index, or 0
 async function nodes(g){
  return (await Promise.all(LABELS.map(async l=>[await find(g,l),l]))).filter(x=>x[0]);
 }
-// What the panel wants a node to be: everything off under Before/After, else its switch (unknown counts as on).
+// What the panel wants a node to be: everything off under Before/After, else its switch (callers settle unknowns first).
 const wanted=l=>state.all&&Object.keys(SWITCH).every(k=>SWITCH[k]!==l||sw()[k]!==false);
+// Switch name for a node label whose state is unknown, else undefined.
+const unknownKey=l=>Object.keys(SWITCH).find(k=>SWITCH[k]===l&&sw()[k]===null);
 // No known enable getter in the API: fall back to the wanted state.
 const wasEnabled=async(g,i,l)=>typeof g.GetNodeEnabled==='function'?!!(await g.GetNodeEnabled(i)):wanted(l);
 const rmFile=f=>{try{if(fs.lstatSync(f).isFile())fs.rmSync(f,{force:true});}catch{}};
@@ -59,6 +65,11 @@ async function onPinned(r){
 }
 async function capture(r,tmpDir){
  const {g,p}=await onPinned(r);
+ // Nodes from an earlier session have unknown switches: set the template defaults explicitly and record them.
+ for(const k of Object.keys(SWITCH)){
+  const i=sw()[k]===null&&await find(g,SWITCH[k]);
+  if(i){if(!(await g.SetNodeEnabled(i,DEFAULTS[k])))throw new Error('Resolve could not set up the OdyGrade nodes.');sw()[k]=DEFAULTS[k];}
+ }
  const idx=await nodes(g),prev=[];
  for(const [i,l] of idx)prev.push([i,await wasEnabled(g,i,l)]);
  let err,out,restoreErr;
@@ -66,7 +77,7 @@ async function capture(r,tmpDir){
   for(const [i] of idx)await g.SetNodeEnabled(i,false);
   const file=path.join(tmpDir,`odygrade-${Date.now()}-${++state.counter}.png`);
   if(!(await p.ExportCurrentFrameAsStill(file)))throw new Error('Resolve could not export the current frame.');
-  out={path:file};
+  out={path:file,switches:{...sw()}};
  }catch(e){err=e;}
  for(const [i,on] of prev){try{await g.SetNodeEnabled(i,on);}catch(e){restoreErr=restoreErr||e;}}
  if(err)throw err;
@@ -95,6 +106,7 @@ async function restoreOriginal(r){
  if(!f||!fs.existsSync(f))throw new Error('Nothing to restore for this clip.');
  if(!(await g.ApplyGradeFromDRX(f,0)))throw new Error('Resolve could not restore the original grade.');
  state.sws.set(state.id,unknown());state.all=true;
+ state.files.delete(state.id); // the restored grade no longer uses our cube; cleanup may remove it
  return {ok:true};
 }
 async function saveStill(r){
@@ -145,15 +157,22 @@ async function applyGrade(r,cubeText,lutRoot){
  state.files.set(state.id,file);
  return {file};
 }
-// Before/After: off disables the whole tree; on restores each node to its switch (unknown = on).
+// Nodes whose switch is unknown are left exactly as they are (no getter to read them back).
+async function applyAll(item){
+ const g=await item.GetNodeGraph();
+ if(!g)return;
+ for(const [i,l] of await nodes(g))if(!unknownKey(l))await g.SetNodeEnabled(i,wanted(l));
+}
 async function setEnabled(r,on){
- const g=await graph(r);
+ await graph(r);
  state.all=!!on;
- for(const [i,l] of await nodes(g))await g.SetNodeEnabled(i,wanted(l));
+ await applyAll(state.item);
  return {ok:true};
 }
 // Deletes only cubes this session wrote and no longer references; earlier sessions' files may still be bound to clips.
 async function cleanup(lutRoot){
+ for(const f of state.orig.values())rmFile(f); // saved originals last only until the panel closes
+ state.orig.clear();
  const dir=path.join(lutRoot,'OdyGrade'),keep=new Set(state.files.values());
  let removed=0;
  for(const f of [...state.written]){

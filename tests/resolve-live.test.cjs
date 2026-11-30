@@ -33,7 +33,7 @@ test('a failing apply rejects flush but the scheduler keeps working',async()=>{
 function rig({needsConfirm=false,confirmYes=true,ensureFails=false,applyFails=false}={}){
  const log=[];let pinned=true;
  const bridge={pin:async()=>{log.push('pin');return {clipName:'A',itemId:'1',hasTree:!needsConfirm,switches:{nr:null,glow:null,film:null}};},ensureNodes:async c=>{log.push('ensure'+c);if(ensureFails)throw Error('nodes boom');return needsConfirm&&!c?{needsConfirm:true}:{ok:true};}};
- const o={bridge,message:'Replace it? It can be restored.',confirm:m=>{log.push('confirm');r.asked=m;return confirmYes;},setPinned:v=>{pinned=v;log.push('pinned='+v);},
+ const o={bridge,message:'Replace it? It can be restored.',confirm:async m=>{log.push('confirm');r.asked=m;return confirmYes;},setPinned:v=>{pinned=v;log.push('pinned='+v);},
   flush:async()=>{log.push('flush');},fit:async()=>{log.push('fit');},
   apply:async()=>{log.push('apply');if(applyFails)throw Error('apply boom');}};
  const r={o,log,get pinned(){return pinned;}};return r;

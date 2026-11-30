@@ -22,13 +22,31 @@ Open the panel
 
 First use
   1. Go to the Color page and put the playhead on a clip.
-  2. In the OdyGrade panel pick a reference image and the camera profile of your footage.
-  3. Click Create Grade. Resolve asks to replace the clip's nodes: confirm it.
-  OdyGrade then gives the clip two nodes: "OdyGrade Match" (the colour look) and "OdyGrade Film".
+  2. Match page: pick a reference image and the camera profile of your footage.
+  3. Click Create Grade. If the clip already has a grade, OdyGrade asks before replacing it.
+     Your current grade is saved first, so you can undo this with Restore original.
+  OdyGrade then gives the clip seven labelled nodes, in this order:
+    OdyGrade NR, OdyGrade Match, OdyGrade Balance, OdyGrade Skin, OdyGrade Glow, OdyGrade Film,
+    OdyGrade Out.
+  NR and Glow start off, Film starts on. The panel then opens the Grade page.
+
+The two pages
+  Match page: reference image, camera profile, strength, and the skin options. Create Grade and
+    Restore original live here.
+  Grade page: Exposure, Contrast, Temperature, Tint and Saturation (these drive the Balance node),
+    Highlights, Shadows, Skin tone, the film look, and the NR / Glow / Film switches. Before / After
+    turns the whole OdyGrade tree off and on for the current clip, Save still stores a still in the
+    current gallery album, and Reset sets the Grade page back to its defaults.
+  The skin key is a generic hue key, so it can also tint warm surroundings; node 4 (OdyGrade Skin)
+  is a normal node you can refine on the Color page.
+
+Restore original
+  Restore original puts back the grade the clip had before Create Grade. It is available only until
+  you close the panel (the saved grade is a file in %TEMP%\odygrade). Closing the panel ends it.
 
 The film node
-  On the Color page select the "OdyGrade Film" node, then open Effects > Settings (the OdyFilm
-  sliders: grain, halation, bloom and so on).
+  On the Color page select the "OdyGrade Film" node (node 6), then open Effects > Settings (the
+  OdyFilm sliders: grain, halation, bloom and so on).
 
 Uninstall
   Close DaVinci Resolve and double-click Uninstall.cmd. It asks before removing OdyGrade, and asks

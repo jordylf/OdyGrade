@@ -1,5 +1,6 @@
 // Resolve Workflow Integration main process. The renderer never supplies paths.
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+app.setName('OdyGrade'); // Resolve starts Electron without reading productName
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -40,9 +41,13 @@ function register() {
   h('pin', async () => host.pin(await getResolve()));
   h('capture', async () => {
     fs.mkdirSync(TMP_DIR, { recursive: true });
-    const { path: file } = await host.capture(await getResolve(), TMP_DIR);
-    return { dataUrl: await v.pngDataUrl(file) };
+    const { path: file, switches } = await host.capture(await getResolve(), TMP_DIR);
+    return { dataUrl: await v.pngDataUrl(file), switches };
   });
+  h('confirm', async () => (await dialog.showMessageBox(win, {
+    type: 'question', title: 'OdyGrade', buttons: ['Cancel', 'Replace grade'], defaultId: 0, cancelId: 0,
+    message: "OdyGrade will replace this clip's grade with its seven nodes. Your current grade is saved and can be restored. Continue?"
+  })).response === 1);
   h('ensureNodes', async (confirmed) => host.ensureNodes(await getResolve(), TEMPLATE, v.checkBool(confirmed, 'confirmed'), TMP_DIR));
   h('setBalance', async (values) => host.setBalance(await getResolve(), v.checkBalance(values)));
   h('setSkinTone', async (tone) => host.setSkinTone(await getResolve(), v.checkTone(tone)));

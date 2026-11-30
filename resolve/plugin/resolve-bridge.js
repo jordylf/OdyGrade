@@ -14,6 +14,7 @@ window.OdyBridge=(function(){
   capture:function(){return call("capture");},
   save:function(text,kind){return call("save",[text,kind]);},
   pin:function(){return call("pin");},
+  confirm:function(){return call("confirm");},
   ensureNodes:function(confirmed){return call("ensureNodes",[!!confirmed]);},
   applyGrade:function(cubeText){return call("applyGrade",[cubeText]);},
   setEnabled:function(on){return call("setEnabled",[!!on]);},

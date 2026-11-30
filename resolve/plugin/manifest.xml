@@ -3,7 +3,7 @@
     <Plugin>
         <Id>com.odyworks.odygrade.resolve</Id>
         <Name>OdyGrade</Name>
-        <Version>0.5.4</Version>
+        <Version>0.6.0</Version>
         <Description>Reference-based color matching for the Color page</Description>
         <FilePath>main.js</FilePath>
     </Plugin>

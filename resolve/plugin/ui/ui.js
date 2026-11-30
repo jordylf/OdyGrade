@@ -2,15 +2,15 @@
 (function(){
 "use strict";
 var B=window.OdyBridge,E=window.OdyColor,LA=window.OdyLiveApply,M=window.OdyResolveModel;
-var MESSAGE="OdyGrade will replace this clip's grade with its seven nodes. Your current grade is saved and can be restored. Continue?";
 var BALANCE=["exposure","contrast","temperature","tint","saturation"],LUT=["highlights","shadows","filmLook"];
 var SW={nr:"swNR",glow:"swGlow",film:"swFilm"};
 var $=function(id){return document.getElementById(id);};
-var s=M.defaults(),ref=null,model=null,pinned=false,busy=false,warn="",sws={nr:null,glow:null,film:null};
+var s=M.defaults(),ref=null,model=null,pinned=false,busy=false,warn="",shotSwitches=null,sws={nr:null,glow:null,film:null};
 
 function status(msg,err){var el=$("status");el.textContent=msg+(warn?"\n"+warn:"");el.classList.toggle("error",!!err);}
 function fail(e){status(e&&e.message?e.message:String(e),true);}
-function buttons(){$("create").disabled=busy||!ref;$("restore").disabled=busy;}
+function buttons(){$("create").disabled=busy||!ref;$("restore").disabled=busy;$("beforeAfter").disabled=busy;$("swNR").disabled=$("swGlow").disabled=$("swFilm").disabled=busy;}
+function resetBeforeAfter(){$("beforeAfter").setAttribute("aria-pressed","false");}
 function page(name){$("pageMatch").hidden=name!=="match";$("pageGrade").hidden=name!=="grade";}
 function option(sel,value,label){var o=document.createElement("option");o.value=value;o.textContent=label;sel.appendChild(o);}
 
@@ -55,13 +55,15 @@ function progress(p){
 async function create(){
  if(busy||!ref)return;
  busy=true;buttons();
- var fitted,cubeText;
+ var fitted,cubeText;shotSwitches=null;
  try{
-  var r=await LA.createGrade({bridge:B,message:MESSAGE,confirm:function(m){return window.confirm(m);},
+  if($("beforeAfter").getAttribute("aria-pressed")==="true")await B.setEnabled(true); // Before is per clip: show the grade again first
+  resetBeforeAfter();
+  var r=await LA.createGrade({bridge:B,confirm:function(){return B.confirm();},
    setPinned:function(v){pinned=v;},flush:flushAll,
    fit:async function(){
     await progress(10);
-    var shot=await B.capture(),frame=pixels(await loadImage(shot.dataUrl),512);await progress(40);
+    var shot=await B.capture();shotSwitches=shot.switches;var frame=pixels(await loadImage(shot.dataUrl),512);await progress(40);
     fitted=E.fit(frame,ref,Object.assign(M.lutSettings(s),M.fitOptions(s)));await progress(70);
     cubeText=E.cube(fitted,lutFor(fitted),33);await progress(90);
    },
@@ -71,7 +73,7 @@ async function create(){
    }});
   if(r.cancelled){status("Cancelled. The clip's grade was not changed.");return;}
   // No re-pin: the playhead may have moved during the fit. Use the clip createGrade pinned.
-  showSwitches(r.replaced?{nr:false,glow:false,film:true}:r.clip.switches);
+  showSwitches(r.replaced?{nr:false,glow:false,film:true}:(shotSwitches||r.clip.switches));
   status(["Grade created on "+r.clip.clipName+"."].concat(fitted.warnings||[]).join(" "));
   $("toGrade").hidden=false;page("grade");
  }catch(e){fail(e);}
@@ -105,7 +107,7 @@ $("restore").addEventListener("click",async function(){
  if(busy)return;
  var was=pinned;busy=true;buttons();
  try{pinned=false;await flushAll();await B.restoreOriginal();
-  model=null;$("toGrade").hidden=true;showSwitches({nr:null,glow:null,film:null});status("Original grade restored.");}
+  model=null;$("toGrade").hidden=true;showSwitches({nr:null,glow:null,film:null});resetBeforeAfter();status("Original grade restored.");}
  catch(e){pinned=was;fail(e);}
  finally{busy=false;buttons();}
 });
@@ -122,10 +124,12 @@ $("filmStock").addEventListener("change",function(){s.stock=this.value;applyLut(
 $("band").addEventListener("change",function(){s.band=Number(this.value);sync();});
 ["shiftHue","shiftSat"].forEach(function(id,j){$(id).addEventListener("input",function(){s.shifter[s.band][j]=Number(this.value);out(id);applyLut();});});
 Object.keys(SW).forEach(function(k){$(SW[k]).addEventListener("change",function(){
+ if(busy)return;
  var on=this.checked;
  B.setSwitch(k,on).then(function(){sws[k]=on;}).catch(function(e){showSwitches(sws);fail(e);});
 });});
 $("beforeAfter").addEventListener("click",function(){
+ if(busy)return;
  var btn=this,before=btn.getAttribute("aria-pressed")!=="true";
  B.setEnabled(!before).then(function(){btn.setAttribute("aria-pressed",String(before));
   status(before?"Before: OdyGrade nodes are off.":"After: OdyGrade nodes are on.");}).catch(fail);

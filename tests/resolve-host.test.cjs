@@ -8,6 +8,7 @@ const tmp=()=>fs.mkdtempSync(path.join(os.tmpdir(),'odyhost-'));
 const LABELS=['Base',...host.LABELS]; // Match is node 3 here: tests never assume fixed indices beyond that
 const FIRST=['Base','OdyGrade Match','OdyGrade Film'];   // first-build clip: no tree
 const ALLON=LABELS.map(()=>true);
+const DEFAULT=LABELS.map(l=>l!=='OdyGrade NR'&&l!=='OdyGrade Glow'); // unknown switches settle to the template defaults
 const idx=l=>LABELS.indexOf(l)+1;
 // Mock Resolve: async methods that record calls.
 function mkItem(id,calls,{labels=LABELS,setLut=true,getter=true,initial,cdl=true}={}){
@@ -87,14 +88,14 @@ test('capture restores nodes on failure',async()=>{
  const m=mkResolve({items:['C'],exportFails:true});
  await host.pin(m.resolve);
  await assert.rejects(host.capture(m.resolve,tmp()),/export boom/);
- assert.deepEqual(m.made[0].en,ALLON);
+ assert.deepEqual(m.made[0].en,DEFAULT);
  assert.ok(m.calls.some(c=>c[0]==='SetNodeEnabled'&&c[3]===false));
 });
 test('capture writes a png path and restores',async()=>{
  const m=mkResolve({items:['C2']}),dir=tmp();
  const r=await host.capture(m.resolve,dir);
  assert.match(r.path,/odygrade-\d+-\d+\.png$/);assert.equal(path.dirname(r.path),dir);
- assert.deepEqual(m.made[0].en,ALLON);
+ assert.deepEqual(m.made[0].en,DEFAULT);
 });
 test('pin throws with no clip',async()=>{
  const m=mkResolve({items:[]});
@@ -151,9 +152,9 @@ test('capture restores last setEnabled value when no getter exists',async()=>{
  assert.deepEqual(m.made[0].en,LABELS.map(l=>l==='Base'));
 });
 test('capture restores an initially disabled node exactly after export failure',async()=>{
- const m=mkResolve({items:['H'],exportFails:true,initial:LABELS.map(l=>l!=='OdyGrade Film')});await host.pin(m.resolve);
+ const m=mkResolve({items:['H'],exportFails:true,initial:LABELS.map(l=>l!=='OdyGrade Skin')});await host.pin(m.resolve);
  await assert.rejects(host.capture(m.resolve,tmp()),/export boom/);
- assert.deepEqual(m.made[0].en,LABELS.map(l=>l!=='OdyGrade Film'));
+ assert.deepEqual(m.made[0].en,DEFAULT.map((on,i)=>LABELS[i]==='OdyGrade Skin'?false:on));
 });
 test('restore error does not hide the export error and other nodes still restore',async()=>{
  const m=mkResolve({items:['J'],exportFails:true});await host.pin(m.resolve);
@@ -255,10 +256,27 @@ test('Before/After off then on restores switch states',async()=>{
  assert.equal(enOf(m,'OdyGrade NR'),false);assert.equal(enOf(m,'OdyGrade Glow'),false);
  assert.equal(enOf(m,'OdyGrade Film'),true);assert.equal(enOf(m,'OdyGrade Match'),true);assert.equal(enOf(m,'OdyGrade Out'),true);
 });
-test('unknown switch states come back on after Before/After',async()=>{
- const m=mkResolve({items:['UK']});await host.pin(m.resolve);
+test('Before/After never flips a node whose switch is unknown',async()=>{
+ const off=['OdyGrade NR','OdyGrade Glow'],initial=LABELS.map(l=>!off.includes(l));
+ const m=mkResolve({items:['UK'],getter:false,initial});await host.pin(m.resolve);
  await host.setEnabled(m.resolve,false);await host.setEnabled(m.resolve,true);
- assert.deepEqual(m.made[0].en,ALLON);
+ assert.deepEqual(m.made[0].en,initial);
+});
+test('capture on an old-session clip sets NR and Glow off, Film on, and reports them',async()=>{
+ const m=mkResolve({items:['OS'],getter:false});await host.pin(m.resolve);
+ const r=await host.capture(m.resolve,tmp());
+ assert.deepEqual(r.switches,{nr:false,glow:false,film:true});
+ assert.equal(enOf(m,'OdyGrade NR'),false);assert.equal(enOf(m,'OdyGrade Glow'),false);
+ assert.equal(enOf(m,'OdyGrade Film'),true);assert.equal(enOf(m,'OdyGrade Match'),true);
+ assert.deepEqual(await sws(m),{nr:false,glow:false,film:true});
+});
+test('moving to another clip re-enables the clip left in Before',async()=>{
+ const m=mkResolve({items:['A','B'],labels:FIRST}),dir=tmp();await host.pin(m.resolve);
+ await host.ensureNodes(m.resolve,'t.drx',true,dir);
+ await host.setEnabled(m.resolve,false);assert.ok(host.LABELS.every(l=>enOf(m,l)===false));
+ m.next();await host.pin(m.resolve);
+ assert.equal(enOf(m,'OdyGrade Match'),true);assert.equal(enOf(m,'OdyGrade Film'),true);
+ assert.equal(enOf(m,'OdyGrade NR'),false);assert.equal(enOf(m,'OdyGrade Glow'),false);
 });
 test('setSwitch toggles one node and is remembered',async()=>{
  const m=mkResolve({items:['SW']});await host.pin(m.resolve);
@@ -278,4 +296,11 @@ test('saveStill grabs a still and does not delete it',async()=>{
  const m=mkResolve({items:['ST']});await host.pin(m.resolve);
  assert.deepEqual(await host.saveStill(m.resolve),{ok:true});
  assert.deepEqual(m.calls.map(c=>c[0]),['GrabStill']);
+});
+test('cleanup removes this session\'s saved originals and the cube a restored clip no longer uses',async()=>{
+ const m=mkResolve({items:['RC'],labels:FIRST}),dir=tmp(),root=tmp();await host.pin(m.resolve);
+ await host.ensureNodes(m.resolve,'t.drx',true,dir);
+ const g=await host.applyGrade(m.resolve,'x',root);
+ await host.restoreOriginal(m.resolve);await host.cleanup(root);
+ assert.ok(!fs.existsSync(g.file));assert.deepEqual(fs.readdirSync(dir),[]);
 });

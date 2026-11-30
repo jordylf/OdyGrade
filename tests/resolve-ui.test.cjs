@@ -25,9 +25,28 @@ test('ui.css has no hex colours outside a :root block that reuses src/style.css 
  for(const [k,v] of Object.entries(vars(block)))assert.equal(baseVars[k],v,k);
  assert.doesNotMatch(css.replace(block,''),/#[0-9a-f]{3,8}\b/i);
 });
-test('confirm message mentions restore',()=>{
+test('confirm is a native OdyGrade dialog from main, not window.confirm',()=>{
+ const js=read(path.join(ui,'ui.js')),main=read(path.join(plugin,'main.js'));
+ assert.ok(!js.includes('window.confirm'));assert.ok(js.includes('B.confirm('));
+ assert.ok(main.includes("app.setName('OdyGrade')"));
+ assert.ok(main.includes("title: 'OdyGrade'")&&main.includes('showMessageBox'));
+ assert.ok(main.includes("Your current grade is saved and can be restored."));
+ assert.ok(read(path.join(plugin,'preload.js')).includes('ody:confirm')&&read(path.join(plugin,'resolve-bridge.js')).includes('"confirm"'));
+});
+test('switches and Before/After are blocked while Create Grade runs',()=>{
  const js=read(path.join(ui,'ui.js'));
- assert.ok(js.includes("OdyGrade will replace this clip's grade with its seven nodes. Your current grade is saved and can be restored. Continue?"));
+ assert.ok(/function buttons\(\)\{[^}]*beforeAfter[^}]*swNR/.test(js),'buttons() disables them');
+ assert.ok(/\$\("beforeAfter"\)\.addEventListener\("click",function\(\)\{\s*if\(busy\)return;/.test(js));
+ assert.ok(/addEventListener\("change",function\(\)\{\s*if\(busy\)return;/.test(js));
+});
+test('Before/After button state resets after create and restore',()=>{
+ const js=read(path.join(ui,'ui.js'));
+ assert.ok(js.includes('function resetBeforeAfter'));
+ assert.ok((js.match(/resetBeforeAfter\(/g)||[]).length>=3);
+});
+test('Create Grade shows the switch states the host actually set',()=>{
+ const js=read(path.join(ui,'ui.js'));
+ assert.ok(js.includes('shot.switches'));
 });
 test('grade controls without a pinned grade say so instead of doing nothing',()=>{
  const js=read(path.join(ui,'ui.js'));

@@ -30,7 +30,7 @@ test('staged node is the SamplePlugin build',{skip:!sdkOk&&'SDK absent'},()=>{
 });
 test('staged manifest and package carry root version',{skip:!sdkOk&&'SDK absent'},()=>{
  cp.execFileSync(process.execPath,[path.join(root,'tools','resolve.cjs')],{cwd:root,stdio:'pipe'});
- const v=require('../package.json').version;
+ const v=(p=>p.resolveVersion||p.version)(require('../package.json'));
  assert.ok(fs.readFileSync(path.join(stage,'manifest.xml'),'utf8').includes('<Version>'+v+'</Version>'));
  assert.equal(JSON.parse(fs.readFileSync(path.join(stage,'package.json'),'utf8')).version,v);
 });
@@ -61,7 +61,7 @@ test('main.js navigation, sender and init hardening',()=>{
  for(const s of ['will-navigate','setWindowOpenHandler','senderFrame','ok: false','resolvePromise'])assert.ok(m.includes(s),s);
 });
 test('resolve release zip excludes Blackmagic binary',{skip:!sdkOk&&'SDK absent'},()=>{
- const out=fs.mkdtempSync(path.join(os.tmpdir(),'ody-zip-')),v=require('../package.json').version,top='OdyGrade-Resolve-'+v;
+ const out=fs.mkdtempSync(path.join(os.tmpdir(),'ody-zip-')),v=(p=>p.resolveVersion||p.version)(require('../package.json')),top='OdyGrade-Resolve-'+v;
  const run=()=>cp.spawnSync(process.execPath,[path.join(root,'tools','release-resolve.cjs'),out],{cwd:root,encoding:'utf8'});
  const r=run();assert.equal(r.status,0,r.stdout+r.stderr);
  const zip=path.join(out,top+'-win64.zip');assert.ok(fs.existsSync(zip));

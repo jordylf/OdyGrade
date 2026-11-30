@@ -1,6 +1,7 @@
 {
   "name": "odygrade",
   "version": "0.5.4",
+  "resolveVersion": "0.6.0",
   "private": true,
   "description": "Reference-based color grading for Adobe 2024",
   "scripts": {

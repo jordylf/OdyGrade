@@ -1,7 +1,7 @@
 // Builds the Resolve-only package: OdyGrade-Resolve-<version>-win64.zip (default ../, or argv[2] output dir).
 // Stages via tools/resolve.cjs, then zips WITHOUT Blackmagic's WorkflowIntegration.node (Install.ps1 copies it from the user's SDK).
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
-const root=path.resolve(__dirname,'..'),version=require('../package.json').version,name='OdyGrade-Resolve-'+version;
+const root=path.resolve(__dirname,'..'),version=(p=>p.resolveVersion||p.version)(require('../package.json')),name='OdyGrade-Resolve-'+version;
 const id='com.odyworks.odygrade.resolve',outDir=path.resolve(process.argv[2]||path.join(root,'..'));
 const zip=path.join(outDir,name+'-win64.zip'),stage=path.join(root,'release',name);
 if(fs.existsSync(zip))throw Error('Refusing to overwrite '+zip);
