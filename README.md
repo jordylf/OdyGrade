@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/images/hero.jpg" width="100%" alt="OdyGrade: reference colour grading for After Effects and Premiere Pro. A woman in a yellow kimono in a dark green garden, graded by OdyGrade in After Effects from Sony S-Log3, with the flat S-Log3 original in a small inset and a 3D colour-wheel logo."></p>
 
-<p align="center"><a href="https://github.com/jordylf/OdyGrade/releases/latest"><strong>Download for Windows ↗</strong></a> &nbsp; · &nbsp; <a href="#how-it-works">How it works</a> &nbsp; · &nbsp; <a href="#film-texture-in-one-panel">Film texture</a> &nbsp; · &nbsp; <a href="#from-s-log3-to-the-look">S-Log3 demo</a> &nbsp; · &nbsp; <a href="#install-in-three-steps">Install</a> &nbsp; · &nbsp; <a href="#questions">FAQ</a></p>
+<p align="center"><a href="https://github.com/jordylf/OdyGrade/releases/latest"><strong>Download for Windows ↗</strong></a> &nbsp; · &nbsp; <a href="#how-it-works">How it works</a> &nbsp; · &nbsp; <a href="#film-texture-in-one-panel">Film texture</a> &nbsp; · &nbsp; <a href="#from-s-log3-to-the-look">S-Log3 demo</a> &nbsp; · &nbsp; <a href="#install-in-three-steps">Install</a> &nbsp; · &nbsp; <a href="#davinci-resolve">DaVinci Resolve</a> &nbsp; · &nbsp; <a href="#questions">FAQ</a></p>
 
 <p align="center"><sub>REFERENCE GRADING · AFTER EFFECTS & PREMIERE PRO 2024+ · WINDOWS</sub></p>
 
@@ -114,7 +114,7 @@ Move match strength, exposure, temperature, tint, contrast, saturation and skin 
 
 ## Install in three steps.
 
-> **New in 0.6.0:** an 8-band **colour shifter** (hue and saturation per colour), **HDR delivery** (HLG / PQ for Premiere HDR sequences), skin measured on detected faces, camera profile detection, and gentler shadows when the reference is dark. DaVinci Resolve users: see the separate *OdyGrade for DaVinci Resolve* release. Earlier versions are on the [releases page](https://github.com/jordylf/OdyGrade/releases).
+> **New in 0.6.0:** an 8-band **colour shifter** (hue and saturation per colour), **HDR delivery** (HLG / PQ for Premiere HDR sequences), skin measured on detected faces, camera profile detection, and gentler shadows when the reference is dark. DaVinci Resolve users: download the separate [OdyGrade for DaVinci Resolve 0.6.0](https://github.com/jordylf/OdyGrade/releases/tag/resolve-v0.6.0) release. Earlier versions are on the [releases page](https://github.com/jordylf/OdyGrade/releases).
 
 1. **Download** `OdyGrade-0.6.0-win64.zip` from the [latest release](https://github.com/jordylf/OdyGrade/releases/latest) and extract it.
 2. **Close After Effects and Premiere Pro, then run `Install.cmd`.** It asks once for administrator rights to copy the effect and checks its SHA-256.
@@ -126,9 +126,9 @@ Move match strength, exposure, temperature, tint, contrast, saturation and skin 
 
 ## DaVinci Resolve.
 
-A separate package puts the same matching and film look inside **DaVinci Resolve Studio 21.1+** (Windows): a panel under Workspace › Workflow Integrations › OdyGrade builds the grade from your reference and applies it as nodes on the clip under the playhead. Needs Preferences › System › General › External scripting = Local and a DaVinci YRGB project.
+A separate package puts the same matching and film look inside **DaVinci Resolve Studio 21.1+** (Windows): a panel under Workspace › Workflow Integrations › OdyGrade builds the grade from your reference and applies it as seven labelled nodes on the clip under the playhead (NR, Match, Balance, Skin, Glow, Film, Out). Exposure, Contrast, Temperature, Tint, Saturation and Skin Tone move instantly through CDL, and **Restore original** brings back the clip's previous grade. Needs Preferences › System › General › External scripting = Local and a DaVinci YRGB project.
 
-Build it with `npm run release:resolve` (`../OdyGrade-Resolve-<version>-win64.zip`). Unzip it, close Resolve and run `Install.cmd`; `Uninstall.cmd` removes it. The zip does not contain Blackmagic's `WorkflowIntegration.node`; the installer copies it from your own Resolve install. See `resolve/installer/README.txt`.
+**Download** `OdyGrade-Resolve-0.6.0-win64.zip` from the [Resolve release](https://github.com/jordylf/OdyGrade/releases/tag/resolve-v0.6.0) (or build it with `npm run release:resolve`). Unzip it, close Resolve and run `Install.cmd`; `Uninstall.cmd` removes it. The zip does not contain Blackmagic's `WorkflowIntegration.node`; the installer copies it from your own Resolve install. See `resolve/installer/README.txt`.
 
 ---
 
