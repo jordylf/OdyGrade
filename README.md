@@ -1,16 +1,18 @@
 <p align="center"><img src="docs/images/hero.jpg" width="100%" alt="OdyGrade: reference colour grading for After Effects, Premiere Pro and DaVinci Resolve. A woman in a yellow kimono in a dark green garden, graded by OdyGrade in After Effects from Sony S-Log3, with the flat S-Log3 original in a small inset and a 3D colour-wheel logo."></p>
 
-<p align="center"><a href="https://github.com/jordylf/OdyGrade/releases/latest"><strong>Download for Windows ↗</strong></a> &nbsp; · &nbsp; <a href="#how-it-works">How it works</a> &nbsp; · &nbsp; <a href="#film-texture-in-one-panel">Film texture</a> &nbsp; · &nbsp; <a href="#from-s-log3-to-the-look">S-Log3 demo</a> &nbsp; · &nbsp; <a href="#install-in-three-steps">Install</a> &nbsp; · &nbsp; <a href="#davinci-resolve">DaVinci Resolve</a> &nbsp; · &nbsp; <a href="#questions">FAQ</a></p>
+<p align="center"><a href="https://github.com/jordylf/OdyGrade/releases/latest"><strong>Download for AE & Premiere ↗</strong></a> &nbsp; · &nbsp; <a href="https://github.com/jordylf/OdyGrade/releases/tag/resolve-v0.6.0"><strong>Download for DaVinci Resolve ↗</strong></a></p>
+
+<p align="center"><a href="#how-it-works">How it works</a> &nbsp; · &nbsp; <a href="#in-davinci-resolve-as-real-nodes">DaVinci Resolve</a> &nbsp; · &nbsp; <a href="#film-texture-in-one-panel">Film texture</a> &nbsp; · &nbsp; <a href="#from-s-log3-to-the-look">S-Log3 demo</a> &nbsp; · &nbsp; <a href="#install">Install</a> &nbsp; · &nbsp; <a href="#questions">FAQ</a></p>
 
 <p align="center"><sub>REFERENCE GRADING · AFTER EFFECTS & PREMIERE PRO 2024+ · DAVINCI RESOLVE STUDIO 21.1+ · WINDOWS</sub></p>
 
 ## Cinematic grades from one reference still.
 
-OdyGrade is a colour grading effect that lives on your timeline in After Effects and Premiere Pro, and now in DaVinci Resolve too. Give it a still whose colour you love, and it builds a grade for your footage that you can keep tweaking. Film stocks, grain, halation and film formats are in the same panel.
+OdyGrade builds a colour grade from a still whose colour you love. In **After Effects and Premiere Pro** it is an effect on your timeline; in **DaVinci Resolve** it builds real, labelled nodes on your clip. Either way the grade stays editable, and film stocks, grain, halation and film formats are in the same panel.
 
 **Reference match** &nbsp;·&nbsp; **10 looks** &nbsp;·&nbsp; **8 film stocks** &nbsp;·&nbsp; **Film texture** &nbsp;·&nbsp; **LOG & HLG profiles**
 
-> **New: DaVinci Resolve.** The same reference match and film look now run in DaVinci Resolve Studio as a panel that builds seven labelled nodes on your clip. [Download the Resolve version](https://github.com/jordylf/OdyGrade/releases/tag/resolve-v0.6.0) · [details](#davinci-resolve)
+> **New in 0.6.0: DaVinci Resolve.** The same reference match and film look, as a panel inside DaVinci Resolve Studio that builds seven labelled nodes on your clip. [Download](https://github.com/jordylf/OdyGrade/releases/tag/resolve-v0.6.0) · [How it works in Resolve](#in-davinci-resolve-as-real-nodes)
 
 ---
 
@@ -28,6 +30,37 @@ OdyGrade is a colour grading effect that lives on your timeline in After Effects
 The grade is frozen for the whole shot (no frame-to-frame pumping) and embedded in the effect, so it survives save, reopen and render. Every part stays editable.
 
 <p align="center"><img src="docs/images/match.jpg" width="100%" alt="Three rows of footage, reference still and result: an iPhone portrait matched to a cold teal sniper scene, a Sony S-Log3 street matched to a warm amber interior, and the same iPhone portrait matched to a golden hazy skyline. The references are stills from Tears of Steel."><br><sub><b>Real demo.</b> Our footage → a still from <i>Tears of Steel</i> → OdyGrade result, no manual correction. One reference, one click.</sub></p>
+
+---
+
+<p align="center"><sub>DAVINCI RESOLVE</sub></p>
+
+## In DaVinci Resolve, as real nodes.
+
+OdyGrade for Resolve is a panel under **Workspace › Workflow Integrations › OdyGrade**. It uses the same matching engine as the Adobe version, but instead of keeping the grade inside one effect, it writes it as a node tree you can open, read and change on the Color page.
+
+<p align="center"><img src="docs/images/resolve.jpg" width="100%" alt="OdyGrade for DaVinci Resolve: the Match page of the panel with reference, camera profile, match strength and Create Grade; the Grade page with exposure, highlights, shadows, contrast, temperature, tint, saturation, colour shifter, skin tone, film stock and node switches; and the seven nodes it adds to the clip: NR, Match, Balance, Skin, Glow, Film and Out."><br><sub>The Resolve panel (Match and Grade pages) and the seven nodes it puts on your clip</sub></p>
+
+1. **Put the playhead on a clip** on the Color page.
+2. **Match page:** choose the reference still and your camera profile, set the match strength.
+3. **Create Grade.** Your current grade is saved first; OdyGrade then gives the clip seven nodes and opens the Grade page.
+4. **Grade page:** fine-tune with sliders, switch NR, Glow and Film on or off, compare with **Before / After**, and **Save still** to the gallery.
+
+| Node | What it does |
+| --- | --- |
+| **OdyGrade NR** | Noise reduction. Starts off. |
+| **OdyGrade Match** | The reference match, as a LUT made by the OdyGrade engine |
+| **OdyGrade Balance** | Exposure, contrast, temperature, tint and saturation, as CDL, so these sliders are instant |
+| **OdyGrade Skin** | A skin key with the Skin Tone slider; refine the key like any node |
+| **OdyGrade Glow** | ResolveFX Glow. Starts off. |
+| **OdyGrade Film** | The OdyFilm DCTL: grain, halation, bloom, vignette and more, under Effects › Settings |
+| **OdyGrade Out** | Output |
+
+- **Restore original** puts back the clip's previous grade while the panel is open.
+- Highlights, Shadows, the colour shifter, film stock and Film Look rebuild the Match LUT; the other sliders update instantly.
+- **Needs** DaVinci Resolve **Studio** 21.1 or newer on Windows, *External scripting using = Local* (Preferences › System › General) and a DaVinci YRGB project. Tested on Resolve Studio 21.1.
+
+[**Download OdyGrade for DaVinci Resolve 0.6.0 ↗**](https://github.com/jordylf/OdyGrade/releases/tag/resolve-v0.6.0)
 
 ---
 
@@ -106,6 +139,7 @@ Move match strength, exposure, temperature, tint, contrast, saturation and skin 
 | --- | --- | --- |
 | Adobe After Effects 2024 | 24.6 (tested) · 8, 16, 32 bpc · Multi-Frame Rendering | Windows 10/11 x64 |
 | Adobe Premiere Pro 2024 | 24.6 (tested) · export through Media Encoder | Windows 10/11 x64 |
+| DaVinci Resolve Studio 21.1 | 21.1 (tested) · Workflow Integrations panel · DaVinci YRGB | Windows 10/11 x64 |
 | After Effects / Premiere Pro 2025 and newer | Should work, not yet tested. Premiere 2025 changed colour management, so check HDR delivery there. Please report problems. | Windows 10/11 x64 |
 
 **Speed** (1080×1920, full grade with film stock, grain, bloom, halation, weave and dust): After Effects renders 120 frames in **54.4 s** (61.3 s with trims). Premiere exports at **0.26 s per frame**.
@@ -114,9 +148,11 @@ Move match strength, exposure, temperature, tint, contrast, saturation and skin 
 
 <p align="center"><sub>INSTALL</sub></p>
 
-## Install in three steps.
+## Install
 
-> **New in 0.6.0:** an 8-band **colour shifter** (hue and saturation per colour), **HDR delivery** (HLG / PQ for Premiere HDR sequences), skin measured on detected faces, camera profile detection, and gentler shadows when the reference is dark. DaVinci Resolve users: download the separate [OdyGrade for DaVinci Resolve 0.6.0](https://github.com/jordylf/OdyGrade/releases/tag/resolve-v0.6.0) release. Earlier versions are on the [releases page](https://github.com/jordylf/OdyGrade/releases).
+> **New in 0.6.0 for AE & Premiere:** an 8-band **colour shifter** (hue and saturation per colour), **HDR delivery** (HLG / PQ for Premiere HDR sequences), skin measured on detected faces, camera profile detection, and gentler shadows when the reference is dark. Earlier versions are on the [releases page](https://github.com/jordylf/OdyGrade/releases).
+
+### After Effects & Premiere Pro
 
 1. **Download** `OdyGrade-0.6.0-win64.zip` from the [latest release](https://github.com/jordylf/OdyGrade/releases/latest) and extract it.
 2. **Close After Effects and Premiere Pro, then run `Install.cmd`.** It asks once for administrator rights to copy the effect and checks its SHA-256.
@@ -124,19 +160,29 @@ Move match strength, exposure, temperature, tint, contrast, saturation and skin 
 
 `Uninstall.cmd` removes both.
 
----
+### DaVinci Resolve Studio
 
-## DaVinci Resolve.
+1. **Download** `OdyGrade-Resolve-0.6.0-win64.zip` from the [Resolve release](https://github.com/jordylf/OdyGrade/releases/tag/resolve-v0.6.0) and extract it.
+2. **Close DaVinci Resolve, then run `Install.cmd`.** It copies the panel, the node template and the OdyFilm DCTL, and prints every path it wrote. The zip does not contain Blackmagic's `WorkflowIntegration.node`; the installer copies it from your own Resolve install.
+3. **Open Workspace › Workflow Integrations › OdyGrade.**
 
-A separate package puts the same matching and film look inside **DaVinci Resolve Studio 21.1+** (Windows): a panel under Workspace › Workflow Integrations › OdyGrade builds the grade from your reference and applies it as seven labelled nodes on the clip under the playhead (NR, Match, Balance, Skin, Glow, Film, Out). Exposure, Contrast, Temperature, Tint, Saturation and Skin Tone move instantly through CDL, and **Restore original** brings back the clip's previous grade. Needs Preferences › System › General › External scripting = Local and a DaVinci YRGB project.
-
-**Download** `OdyGrade-Resolve-0.6.0-win64.zip` from the [Resolve release](https://github.com/jordylf/OdyGrade/releases/tag/resolve-v0.6.0) (or build it with `npm run release:resolve`). Unzip it, close Resolve and run `Install.cmd`; `Uninstall.cmd` removes it. The zip does not contain Blackmagic's `WorkflowIntegration.node`; the installer copies it from your own Resolve install. See `resolve/installer/README.txt`.
+`Uninstall.cmd` removes it and asks before deleting the generated LUTs, because graded clips still use them. More in `resolve/installer/README.txt`.
 
 ---
 
 <p align="center"><sub>FAQ</sub></p>
 
 ## Questions
+
+<details><summary><b>Does it work in the free version of DaVinci Resolve?</b></summary>
+
+No. The panel runs through Resolve's Workflow Integrations and external scripting, which need DaVinci Resolve **Studio** 21.1 or newer.
+</details>
+
+<details><summary><b>In Resolve, can I change the nodes by hand?</b></summary>
+
+Yes, they are normal nodes. Refine the skin key on *OdyGrade Skin*, add your own nodes after *OdyGrade Out*, or open the OdyFilm settings on *OdyGrade Film*.
+</details>
 
 <details><summary><b>Which camera profile should I choose?</b></summary>
 
@@ -175,7 +221,7 @@ The panel is not signed as a ZXP yet, and Adobe only loads unsigned panels in de
 
 <details><summary><b>What are the limits?</b></summary>
 
-Windows only, and not yet tested on a clean machine. Output is SDR, or Rec.2100 HLG/PQ for Premiere HDR sequences (wide-gamut colours are clipped to Rec.709); values above 1.0 are clipped in AE 32 bpc. LOG profiles follow the published curves; Sony S-Log3 is checked with real A7 IV and 5K open-gate footage, the others only against the curves. Matching is statistical, not a trained model. See [Status](docs/STATUS.md).
+Windows only, and not yet tested on a clean machine. In Resolve the skin key is a generic hue key, so in warm scenes it can also catch warm walls or clothes until you refine node 4. Output is SDR, or Rec.2100 HLG/PQ for Premiere HDR sequences (wide-gamut colours are clipped to Rec.709); values above 1.0 are clipped in AE 32 bpc. LOG profiles follow the published curves; Sony S-Log3 is checked with real A7 IV and 5K open-gate footage, the others only against the curves. Matching is statistical, not a trained model. See [Status](docs/STATUS.md).
 </details>
 
 ---
@@ -185,12 +231,13 @@ Windows only, and not yet tested on a clean machine. Output is SDR, or Rec.2100 
 Node 18+, CMake 3.20+, Visual Studio 2022 Build Tools and the After Effects SDK:
 
 ```powershell
-npm test                                       # JS engine, profiles, panel, version (82 tests)
+npm test                                       # JS engine, profiles, panels, version
 node tools/native.cjs build                    # portable C++ core + offline renderer
 node tools/adobe.cjs --sdk <AfterEffectsSDK>   # OdyGrade.aex + adapter tests
 npm run release                                # ../OdyGrade-<version>-win64.zip
+npm run release:resolve                        # ../OdyGrade-Resolve-<version>-win64.zip
 ```
 
 Host checks run only in an empty Untitled project or in scratch projects; they never close or replace an open project. [Status](docs/STATUS.md) · [Verification](docs/VERIFICATION.md) · [Development notes](docs/DEVELOPMENT.md)
 
-<sub>OdyGrade is an independent project. No looks, presets, LUTs, code or artwork from other grading products are included; all look and stock names and parameters are original. Reference stills in the demos: <i>Tears of Steel</i> (2012) © Blender Foundation | mango.blender.org, CC BY 3.0; <i>Shutter Island</i> (2010) © Paramount Pictures, still via @colorpalette.cinema, shown only as a colour reference. [Third-party notices](THIRD_PARTY_NOTICES.md).</sub>
+<sub>OdyGrade is an independent project. No looks, presets, LUTs, code or artwork from other grading products are included; all look and stock names and parameters are original. Reference stills in the demos: <i>Tears of Steel</i> (2012) © Blender Foundation | mango.blender.org, CC BY 3.0; <i>Shutter Island</i> (2010) © Paramount Pictures, still via @colorpalette.cinema, shown only as a colour reference. DaVinci Resolve is a trademark of Blackmagic Design; OdyGrade is not affiliated with Blackmagic Design or Adobe. [Third-party notices](THIRD_PARTY_NOTICES.md).</sub>
