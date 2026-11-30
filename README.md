@@ -114,9 +114,9 @@ Move match strength, exposure, temperature, tint, contrast, saturation and skin 
 
 ## Install in three steps.
 
-> **New in 0.5.4:** colours are matched hue by hue, so foliage, sky and skin each move toward their counterpart in the reference. New option **Match skin and background separately** gives skin the reference's skin tones. Grades made with earlier versions render unchanged. Earlier versions are on the [releases page](https://github.com/jordylf/OdyGrade/releases).
+> **New in 0.6.0:** an 8-band **colour shifter** (hue and saturation per colour), **HDR delivery** (HLG / PQ for Premiere HDR sequences), skin measured on detected faces, camera profile detection, and gentler shadows when the reference is dark. DaVinci Resolve users: see the separate *OdyGrade for DaVinci Resolve* release. Earlier versions are on the [releases page](https://github.com/jordylf/OdyGrade/releases).
 
-1. **Download** `OdyGrade-0.5.4-win64.zip` from the [latest release](https://github.com/jordylf/OdyGrade/releases/latest) and extract it.
+1. **Download** `OdyGrade-0.6.0-win64.zip` from the [latest release](https://github.com/jordylf/OdyGrade/releases/latest) and extract it.
 2. **Close After Effects and Premiere Pro, then run `Install.cmd`.** It asks once for administrator rights to copy the effect and checks its SHA-256.
 3. **Open Window › Extensions › OdyGrade.** The effect is in Video Effects › OdyWorks › OdyGrade.
 

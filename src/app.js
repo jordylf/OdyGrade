@@ -154,7 +154,7 @@ function setupShifter(){
 }
 function syncControl(id,v){var on=$(id+"On");if(on){on.checked=!state.off[id];on.parentElement.parentElement.classList.toggle("off",!!state.off[id]);}var el=$(id);el.value=v;$(id+"Value").textContent=(v*Number(el.dataset.multiplier)).toFixed(id==="exposure"?2:0)+el.dataset.suffix;}
 function sync(){
- Object.keys(state.settings).forEach(function(k){if(k!=="look"&&k!=="inputProfile"&&k!=="stock"&&k!=="output"&&k!=="shifter")syncControl(k,state.settings[k]);});
+ Object.keys(state.settings).forEach(function(k){if(k!=="look"&&k!=="inputProfile"&&k!=="stock"&&k!=="output"&&k!=="shifter"&&k!=="highlights"&&k!=="shadows")syncControl(k,state.settings[k]);});
  syncShifter();
  $("stock").value=state.settings.stock;$("output").value=state.settings.output;
  $("sourceProfile").value=state.settings.inputProfile;
