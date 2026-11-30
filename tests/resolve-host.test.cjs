@@ -12,15 +12,22 @@ const idx=l=>LABELS.indexOf(l)+1;
 // Mock Resolve: async methods that record calls.
 function mkItem(id,calls,{labels=LABELS,setLut=true,getter=true,initial,cdl=true}={}){
  labels=[...labels];const en=labels.map((_,i)=>initial?initial[i]:true);
- const graph={
-  GetNumNodes:async()=>labels.length,
-  GetNodeLabel:async i=>labels[i-1],
-  SetNodeEnabled:async(i,b)=>{calls.push(['SetNodeEnabled',id,i,b]);en[i-1]=b;return true;},
-  SetLUT:async(i,f)=>{calls.push(['SetLUT',id,i,f]);return setLut;},
-  ApplyGradeFromDRX:async(p,m)=>{calls.push(['ApplyGradeFromDRX',id,p,m]);if(/t\.drx$/.test(p)){labels.splice(0,labels.length,...LABELS);en.splice(0,en.length,...LABELS.map(()=>true));}return true;},
+ // Applying a DRX replaces the grade: Resolve invalidates the old graph proxy, GetNodeGraph() hands out a fresh one.
+ const mk=()=>{
+  let stale=false;
+  const live=f=>async(...a)=>{if(stale)throw new Error('Unable to find proxy object for proxyId 692');return f(...a);};
+  const g={
+   GetNumNodes:live(async()=>labels.length),
+   GetNodeLabel:live(async i=>labels[i-1]),
+   SetNodeEnabled:live(async(i,b)=>{calls.push(['SetNodeEnabled',id,i,b]);en[i-1]=b;return true;}),
+   SetLUT:live(async(i,f)=>{calls.push(['SetLUT',id,i,f]);return setLut;}),
+   ApplyGradeFromDRX:live(async(p,m)=>{calls.push(['ApplyGradeFromDRX',id,p,m]);if(/t\.drx$/.test(p)){labels.splice(0,labels.length,...LABELS);en.splice(0,en.length,...LABELS.map(()=>true));}stale=true;cur=mk();return true;}),
+  };
+  if(getter)g.GetNodeEnabled=live(async i=>en[i-1]);
+  return g;
  };
- if(getter)graph.GetNodeEnabled=async i=>en[i-1];
- return {en,graph,item:{GetUniqueId:async()=>id,GetName:async()=>'clip-'+id,GetNodeGraph:async()=>graph,SetCDL:async c=>{calls.push(['SetCDL',id,c]);return cdl;}}};
+ let cur=mk();
+ return {en,get graph(){return cur;},item:{GetUniqueId:async()=>id,GetName:async()=>'clip-'+id,GetNodeGraph:async()=>cur,SetCDL:async c=>{calls.push(['SetCDL',id,c]);return cdl;}}};
 }
 let exp=0;
 const wrap=(o,touched)=>new Proxy(o,{get:(t,k)=>FORBID.includes(k)?()=>{touched.push(k);throw new Error('unsafe '+k);}:t[k]});

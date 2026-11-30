@@ -1,5 +1,6 @@
 {
   "name": "odygrade-resolve",
+  "productName": "OdyGrade",
   "version": "0.5.4",
   "description": "OdyGrade Workflow Integration plugin for DaVinci Resolve",
   "main": "main.js",

@@ -110,9 +110,10 @@ async function ensureNodes(r,templatePath,confirmed,tmpDir){
  await saveOriginal(r,tmpDir);
  if(!(await g.ApplyGradeFromDRX(templatePath,0)))throw new Error('Resolve could not apply the OdyGrade node template.');
  const s={nr:false,glow:false,film:true};
+ const g2=await graph(r); // applying a DRX invalidates the old graph proxy
  for(const k of Object.keys(s)){
-  const i=await find(g,SWITCH[k]);
-  if(!i||!(await g.SetNodeEnabled(i,s[k])))throw new Error('Resolve could not set up the OdyGrade nodes.');
+  const i=await find(g2,SWITCH[k]);
+  if(!i||!(await g2.SetNodeEnabled(i,s[k])))throw new Error('Resolve could not set up the OdyGrade nodes.');
  }
  state.sws.set(state.id,s);state.all=true;
  return {ok:true};
