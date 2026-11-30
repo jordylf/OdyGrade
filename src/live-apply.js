@@ -25,7 +25,7 @@ function createScheduler(applyFn,delayMs,timers){
  }
  return {schedule:schedule,flush:flush};
 }
-// Create Grade sequencing for Resolve. o: {bridge,confirm,setPinned,flush,fit,apply}.
+// Create Grade sequencing for Resolve. o: {bridge,message,confirm,setPinned,flush,fit,apply}; message is the confirm text.
 // The panel is unpinned (and queued applies drained) before the host is re-pinned, and pinned
 // again only after nodes exist and the first apply succeeded; any failure leaves it unpinned.
 async function createGrade(o){
@@ -33,7 +33,7 @@ async function createGrade(o){
  await o.bridge.pin();
  var r=await o.bridge.ensureNodes(false);
  if(r.needsConfirm){
-  if(!o.confirm("OdyGrade will replace this clip's grade with its two nodes. Continue?"))return {cancelled:true};
+  if(!o.confirm(o.message))return {cancelled:true};
   await o.bridge.ensureNodes(true);
  }
  await o.fit();await o.apply();o.setPinned(true);

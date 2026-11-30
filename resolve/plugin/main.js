@@ -62,14 +62,14 @@ function register() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 420, height: 900, useContentSize: true,
+    width: 360, height: 760, useContentSize: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
   win.on('close', () => app.quit());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault()); // fires only for navigations after the initial loadFile
 
-  win.loadFile('index.html');
+  win.loadFile('ui/index.html');
 }
 
 let cleaned = false;

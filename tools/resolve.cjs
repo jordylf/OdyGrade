@@ -15,10 +15,8 @@ function build(){
  for(const f of fs.readdirSync(path.join(root,'resolve','plugin')))cp('resolve/plugin/'+f,f);
  const ver=require('../package.json').version;
  for(const f of ['manifest.xml','package.json']){const p=path.join(out,f);fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace(/(<Version>)[^<]*|("version":\s*")[^"]*/,(m,a,b)=>(a||b)+ver));}
+ // ui/index.html loads ../src/*.js; the AE panel (root index.html) is not staged.
  cp('src','src');cp('assets','assets');cp('resolve/OdyFilm.dctl','OdyFilm.dctl');
- const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
- if(!html.includes('src/bridge.js'))throw new Error('index.html has no src/bridge.js script tag');
- fs.writeFileSync(path.join(out,'index.html'),html.replace('src/bridge.js','resolve-bridge.js'));
  if(fs.existsSync(path.join(root,'resolve','template','OdyGrade.drx')))cp('resolve/template/OdyGrade.drx','OdyGrade.drx');
  else console.warn('WARNING: resolve/template/OdyGrade.drx missing; staged without the node template.');
  fs.copyFileSync(node,path.join(out,'WorkflowIntegration.node'));

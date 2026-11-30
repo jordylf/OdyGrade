@@ -33,10 +33,10 @@ test('a failing apply rejects flush but the scheduler keeps working',async()=>{
 function rig({needsConfirm=false,confirmYes=true,ensureFails=false,applyFails=false}={}){
  const log=[];let pinned=true;
  const bridge={pin:async()=>{log.push('pin');},ensureNodes:async c=>{log.push('ensure'+c);if(ensureFails)throw Error('nodes boom');return needsConfirm&&!c?{needsConfirm:true}:{ok:true};}};
- const o={bridge,confirm:()=>{log.push('confirm');return confirmYes;},setPinned:v=>{pinned=v;log.push('pinned='+v);},
+ const o={bridge,message:'Replace it? It can be restored.',confirm:m=>{log.push('confirm');r.asked=m;return confirmYes;},setPinned:v=>{pinned=v;log.push('pinned='+v);},
   flush:async()=>{log.push('flush');},fit:async()=>{log.push('fit');},
   apply:async()=>{log.push('apply');if(applyFails)throw Error('apply boom');}};
- return {o,log,get pinned(){return pinned;}};
+ const r={o,log,get pinned(){return pinned;}};return r;
 }
 const {createGrade}=require('../src/live-apply.js');
 test('createGrade unpins and flushes before pinning, pins only after the first apply',async()=>{
@@ -56,4 +56,7 @@ test('throwing ensureNodes or apply leaves pinned false',async()=>{
  let r=rig({ensureFails:true});await assert.rejects(createGrade(r.o),/nodes boom/);
  assert.equal(r.pinned,false);assert.ok(!r.log.includes('apply'));
  r=rig({applyFails:true});await assert.rejects(createGrade(r.o),/apply boom/);assert.equal(r.pinned,false);
+});
+test('createGrade uses the supplied message',async()=>{
+ const r=rig({needsConfirm:true});await createGrade(r.o);assert.equal(r.asked,'Replace it? It can be restored.');
 });

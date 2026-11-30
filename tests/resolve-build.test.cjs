@@ -4,10 +4,16 @@ const sdk=require('../tools/resolve.cjs').findSdkNode();
 test('resolve build stages a runnable plugin',{skip:!sdk&&'Resolve SDK WorkflowIntegration.node not found'},()=>{
  cp.execFileSync(process.execPath,[path.join(root,'tools','resolve.cjs')],{cwd:root,stdio:'pipe'});
  for(const f of ['manifest.xml','main.js','preload.js','resolve-bridge.js','host.js','src/engine.js','OdyFilm.dctl','WorkflowIntegration.node'])assert.ok(fs.existsSync(path.join(stage,f)),f);
- const html=fs.readFileSync(path.join(stage,'index.html'),'utf8');
- assert.ok(html.includes('resolve-bridge.js')&&!html.includes('src/bridge.js'));
  assert.ok(fs.readFileSync(path.join(stage,'main.js'),'utf8').includes('contextIsolation: true'));
  assert.ok(fs.readFileSync(path.join(stage,'manifest.xml'),'utf8').includes('<Id>com.odyworks.odygrade.resolve</Id>'));
+});
+test('staged plugin has ui/index.html and no root index.html',{skip:!sdk&&'Resolve SDK WorkflowIntegration.node not found'},()=>{
+ cp.execFileSync(process.execPath,[path.join(root,'tools','resolve.cjs')],{cwd:root,stdio:'pipe'});
+ assert.ok(!fs.existsSync(path.join(stage,'index.html')),'root index.html');
+ for(const f of ['ui/index.html','ui/ui.js','ui/ui.css','ui/model.js','src/live-apply.js','src/color-management.js'])assert.ok(fs.existsSync(path.join(stage,f)),f);
+ assert.ok(!fs.existsSync(path.join(stage,'src','app.js'))||!fs.readFileSync(path.join(stage,'ui','index.html'),'utf8').includes('app.js'));
+ const m=fs.readFileSync(path.join(stage,'main.js'),'utf8');
+ assert.ok(m.includes("loadFile('ui/index.html')")&&m.includes('width: 360, height: 760'));
 });
 test('main.js hardening',()=>{
  const m=fs.readFileSync(path.join(root,'resolve','plugin','main.js'),'utf8');

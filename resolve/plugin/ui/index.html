@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data: file:; script-src 'self'; style-src 'self'; img-src 'self' blob: data: file:; connect-src 'self'">
+<title>OdyGrade</title><link rel="stylesheet" href="ui.css"></head>
+<body>
+<header class="top"><span class="mark">O</span><strong>ody<span>grade</span></strong><span class="host" id="host">Resolve</span></header>
+
+<main id="pageMatch" class="page">
+ <h2>Match</h2>
+ <label class="file"><input type="file" id="ref" accept=".jpg,.jpeg,.png"><span class="btn">Choose reference</span><span class="name" id="refName">No reference chosen</span></label>
+ <label class="field" for="brand">Camera brand</label><select id="brand"></select>
+ <label class="field" for="profile">Profile</label><select id="profile"></select>
+ <div class="row"><label for="strength">Match strength</label><input type="number" id="strengthValue" min="0" max="100" step="1" value="70" aria-label="Match strength percent"><span>%</span></div>
+ <input type="range" id="strength" min="0" max="100" step="1" value="70" aria-label="Match strength">
+ <label class="check"><input type="checkbox" id="separateSkin" checked> Separate skin from surroundings</label>
+ <label class="check"><input type="checkbox" id="protectSkin" checked> Protect skin tones</label>
+ <button class="primary wide" id="create" disabled>Create Grade</button>
+ <div class="actions"><button id="restore">Restore original</button><button id="toGrade" hidden>Back to Grade</button></div>
+</main>
+
+<main id="pageGrade" class="page" hidden>
+ <h2>Grade</h2>
+ <div class="slider"><label for="exposure">Exposure <output></output></label><input type="range" id="exposure" min="-2" max="2" step="0.01" value="0"></div>
+ <div class="slider"><label for="highlights">Highlights <output></output></label><input type="range" id="highlights" min="-1" max="1" step="0.01" value="0"></div>
+ <div class="slider"><label for="shadows">Shadows <output></output></label><input type="range" id="shadows" min="-1" max="1" step="0.01" value="0"></div>
+ <div class="slider"><label for="contrast">Contrast <output></output></label><input type="range" id="contrast" min="0.5" max="1.8" step="0.01" value="1"></div>
+ <div class="slider"><label for="temperature">Temperature <output></output></label><input type="range" id="temperature" min="-1" max="1" step="0.01" value="0"></div>
+ <div class="slider"><label for="tint">Tint <output></output></label><input type="range" id="tint" min="-1" max="1" step="0.01" value="0"></div>
+ <div class="slider"><label for="saturation">Saturation <output></output></label><input type="range" id="saturation" min="0" max="2" step="0.01" value="1"></div>
+ <h3>Shifter</h3>
+ <label class="field" for="band">Colour</label><select id="band"></select>
+ <div class="slider"><label for="shiftHue">Hue <output></output></label><input type="range" id="shiftHue" min="-0.5" max="0.5" step="0.01" value="0"></div>
+ <div class="slider"><label for="shiftSat">Saturation <output></output></label><input type="range" id="shiftSat" min="-1" max="1" step="0.01" value="0"></div>
+ <h3>Look</h3>
+ <div class="slider"><label for="skinTone">Skin Tone <output></output></label><input type="range" id="skinTone" min="-1" max="1" step="0.01" value="0"></div>
+ <div class="slider"><label for="filmLook">Film Look <output></output></label><input type="range" id="filmLook" min="0" max="1" step="0.01" value="0"></div>
+ <h3>Nodes</h3>
+ <div class="switches"><label class="check"><input type="checkbox" id="swNR"> NR</label><label class="check"><input type="checkbox" id="swGlow"> Glow</label><label class="check"><input type="checkbox" id="swFilm"> Film</label></div>
+ <div class="actions"><button id="beforeAfter" aria-pressed="false">Before/After</button><button id="still">Save still</button><button id="reset">Reset</button><button id="toMatch">Match</button></div>
+</main>
+
+<footer><p class="status" id="status" role="status">Choose a reference image to start.</p></footer>
+
+<div class="overlay" id="progress" hidden><div class="card"><p>Creating your grade <span id="progressPct">0%</span></p><div class="bar"><i id="progressBar"></i></div></div></div>
+
+<script src="../src/color-management.js"></script><script src="../src/engine.js"></script><script src="../src/live-apply.js"></script><script src="../resolve-bridge.js"></script><script src="model.js"></script><script src="ui.js"></script>
+</body></html>
