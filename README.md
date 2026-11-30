@@ -1,14 +1,16 @@
-<p align="center"><img src="docs/images/hero.jpg" width="100%" alt="OdyGrade: reference colour grading for After Effects and Premiere Pro. A woman in a yellow kimono in a dark green garden, graded by OdyGrade in After Effects from Sony S-Log3, with the flat S-Log3 original in a small inset and a 3D colour-wheel logo."></p>
+<p align="center"><img src="docs/images/hero.jpg" width="100%" alt="OdyGrade: reference colour grading for After Effects, Premiere Pro and DaVinci Resolve. A woman in a yellow kimono in a dark green garden, graded by OdyGrade in After Effects from Sony S-Log3, with the flat S-Log3 original in a small inset and a 3D colour-wheel logo."></p>
 
 <p align="center"><a href="https://github.com/jordylf/OdyGrade/releases/latest"><strong>Download for Windows ↗</strong></a> &nbsp; · &nbsp; <a href="#how-it-works">How it works</a> &nbsp; · &nbsp; <a href="#film-texture-in-one-panel">Film texture</a> &nbsp; · &nbsp; <a href="#from-s-log3-to-the-look">S-Log3 demo</a> &nbsp; · &nbsp; <a href="#install-in-three-steps">Install</a> &nbsp; · &nbsp; <a href="#davinci-resolve">DaVinci Resolve</a> &nbsp; · &nbsp; <a href="#questions">FAQ</a></p>
 
-<p align="center"><sub>REFERENCE GRADING · AFTER EFFECTS & PREMIERE PRO 2024+ · WINDOWS</sub></p>
+<p align="center"><sub>REFERENCE GRADING · AFTER EFFECTS & PREMIERE PRO 2024+ · DAVINCI RESOLVE STUDIO 21.1+ · WINDOWS</sub></p>
 
 ## Cinematic grades from one reference still.
 
-OdyGrade is a colour grading effect that lives on your timeline in After Effects and Premiere Pro. Give it a still whose colour you love, and it builds a grade for your footage that you can keep tweaking. Film stocks, grain, halation and film formats are in the same panel.
+OdyGrade is a colour grading effect that lives on your timeline in After Effects and Premiere Pro, and now in DaVinci Resolve too. Give it a still whose colour you love, and it builds a grade for your footage that you can keep tweaking. Film stocks, grain, halation and film formats are in the same panel.
 
 **Reference match** &nbsp;·&nbsp; **10 looks** &nbsp;·&nbsp; **8 film stocks** &nbsp;·&nbsp; **Film texture** &nbsp;·&nbsp; **LOG & HLG profiles**
+
+> **New: DaVinci Resolve.** The same reference match and film look now run in DaVinci Resolve Studio as a panel that builds seven labelled nodes on your clip. [Download the Resolve version](https://github.com/jordylf/OdyGrade/releases/tag/resolve-v0.6.0) · [details](#davinci-resolve)
 
 ---
 
