@@ -52,3 +52,10 @@ test('shifter values survive a recipe round trip',()=>{
  const back=E.parse(E.serialize(null,s,{})).settings.shifter;
  assert.deepEqual(back.map(p=>p.map(x=>+x.toFixed(6))),s.shifter.map(p=>p.map(x=>+x.toFixed(6))));
 });
+// sync() writes every settings key into a slider; a key without one threw at panel start (0.6.0 in After Effects).
+test('every engine setting has a panel slider or is skipped by sync()',()=>{
+ const app=fs.readFileSync(path.resolve(__dirname,'../src/app.js'),'utf8');
+ const sliders=[...app.slice(app.indexOf('function controls'),app.indexOf('function syncShifter')).matchAll(/\["(\w+)","/g)].map(m=>m[1]);
+ const syncLine=app.slice(app.indexOf('function sync()'));const skipped=[...syncLine.slice(0,syncLine.indexOf('syncControl')).matchAll(/k!=="(\w+)"/g)].map(m=>m[1]);
+ for(const k of Object.keys(require('../src/engine.js').settings()))assert.ok(sliders.includes(k)||skipped.includes(k),k+' has no slider and is not skipped');
+});
