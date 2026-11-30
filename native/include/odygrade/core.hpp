@@ -33,6 +33,8 @@ struct Settings {
     std::string stock{"none"};  // film stock emulation key (src/engine.js STOCKS)
     double stock_amount{1};
     std::string output{"sdr"};  // snapshot v8: sdr, hlg or pq (Rec.2100 delivery)
+    std::array<std::array<double,2>,8> shifter{};  // snapshot v9: per colour band [hue shift rad, saturation]
+    double highlights{}, shadows{};  // snapshot v10: OKLab L lift weighted to bright / dark tones
 };
 struct Film {
     double grain{}, bloom{}, halation{}, vignette{}, bleach{}, ratio{};

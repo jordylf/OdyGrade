@@ -32,3 +32,23 @@ test('responsive breakpoints for medium and wide panels',()=>{
 test('no buttons nested inside a step summary',()=>{
  for(const m of html.matchAll(/<summary>([\s\S]*?)<\/summary>/g))assert.ok(!m[1].includes('<button'),m[1]);
 });
+test('shifter section has 8 hue and sat sliders with the brief ranges',()=>{
+ const start=html.indexOf('id="shifterControls"');assert.ok(start>0,'shifterControls');
+ assert.match(html.slice(html.lastIndexOf('<details',start),start),/<summary>[^<]*Shifter/);
+ for(let i=0;i<8;i++){
+  assert.match(html,new RegExp('id="shiftHue'+i+'"[^>]*min="-0.5"[^>]*max="0.5"[^>]*step="0.01"'));
+  assert.match(html,new RegExp('id="shiftSat'+i+'"[^>]*min="-1"[^>]*max="1"[^>]*step="0.01"'));
+ }
+});
+test('panel loads live-apply and carries the Resolve controls',()=>{
+ assert.ok(html.indexOf('src/live-apply.js')>0&&html.indexOf('src/live-apply.js')<html.indexOf('src/app.js'));
+ for(const id of ['filmGuide','filmNodeOn','shifterControls'])assert.equal(count(id),1,id);
+ const shiftCss=css.slice(css.indexOf('.shifter{'));assert.ok(shiftCss.includes('.shift-row'));
+ assert.ok(!/#[0-9a-f]{3,8}/i.test(shiftCss),'shifter CSS uses variables, no hex colours');
+});
+test('shifter values survive a recipe round trip',()=>{
+ const E=require('../src/engine.js'),s=E.settings();
+ s.shifter=s.shifter.map((p,i)=>[i/20-.2,i/10-.35]);
+ const back=E.parse(E.serialize(null,s,{})).settings.shifter;
+ assert.deepEqual(back.map(p=>p.map(x=>+x.toFixed(6))),s.shifter.map(p=>p.map(x=>+x.toFixed(6))));
+});

@@ -11,3 +11,13 @@ test('panel, core and Adobe effect all carry the package.json version',()=>{
  const pipl=(a<<19)|(b<<15)|(c<<11)|(3<<9);
  assert.ok(read('native/adobe/OdyGradePiPL.r').includes('AE_Effect_Version { '+pipl+' }'),'PiPL version '+pipl);
 });
+test('Resolve build version is above the released 0.5.4 and its plugin files agree',()=>{
+ const v=require('../package.json').resolveVersion;assert.ok(v&&v!=='0.5.4');
+ assert.ok(read('resolve/plugin/manifest.xml').includes('<Version>'+v+'</Version>'));
+ assert.equal(JSON.parse(read('resolve/plugin/package.json')).version,v);
+});
+test('Resolve installer README describes the seven-node, two-page build',()=>{
+ const t=read('resolve/installer/README.txt');
+ for(const w of ['seven','Match page','Grade page','Restore original','Save still','OdyGrade NR','OdyGrade Glow'])assert.ok(t.includes(w),w);
+ assert.ok(!t.includes('two nodes'));
+});

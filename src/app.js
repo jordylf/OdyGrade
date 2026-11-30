@@ -1,10 +1,11 @@
 (function(){
 "use strict";
-var E=window.OdyColor,F=window.OdyFilm,B=window.OdyBridge,CM=window.OdyInput;
+var E=window.OdyColor,F=window.OdyFilm,B=window.OdyBridge,CM=window.OdyInput,LA=window.OdyLiveApply;
+var RESOLVE=B.kind==="resolve";
 var $=function(id){return document.getElementById(id);};
 var state={source:null,reference:null,sourceImage:null,model:null,settings:E.settings(),film:F.normalize(),
  sourceFrames:[],activeFrame:0,analysis:null,importedSamples:0,
- view:"graded",result:null,renderId:0,worker:null,workerJobs:{},busy:false,off:{},faces:{}};
+ view:"graded",pinned:false,result:null,renderId:0,worker:null,workerJobs:{},busy:false,off:{},faces:{}};
 // Per-tool On switches: a switched-off tool renders/exports at its neutral value; the slider keeps its value.
 var NEUTRAL={settings:{strength:0,contrast:1,saturation:1,preserveSkin:0,fade:0,shoulder:0,stockAmount:0},
  film:{grain:0,bloom:0,halation:0,vignette:0,bleach:0,weave:0,flicker:0,dust:0}};
@@ -17,7 +18,7 @@ var colors={
  neutral:["#66725b","#c0c6b7"],amber:["#3f5551","#dbad69"],nocturne:["#253d52","#a29168"],
  evergreen:["#374c37","#b4ad7b"],rose:["#55414b","#d4ada0"],silver:["#292b2c","#bcc0b9"],
  coast:["#306370","#d7c29d"],earth:["#514936","#c8a66c"],cyan:["#205c68","#ce9261"],velvet:["#4d365f","#be9f88"]};
-function status(text,error){$("status").textContent=text;$("status").parentElement.classList.toggle("error",!!error);}
+function status(text,error){$("status").textContent=text;$("status").title=text;$("status").parentElement.classList.toggle("error",!!error);}
 function fail(e){status(e.message||String(e),true);}
 // Step summaries show progress so folded steps still tell the user where they are.
 function stepStates(){
@@ -33,6 +34,7 @@ function buttons(){
  $("exportNative").disabled=(!state.source&&!state.model)||state.busy;
  $("applyNative").disabled=$("exportNative").disabled||!B.available;
  $("auto").disabled=!state.source||state.busy;
+ if(RESOLVE)$("filmNodeOn").disabled=state.busy||!state.pinned;
  $("previousFrame").disabled=state.busy||state.activeFrame===0;
  $("nextFrame").disabled=state.busy||state.activeFrame>=state.sourceFrames.length-1;
 }
@@ -131,9 +133,29 @@ function controls(){
  }
  color.forEach(function(c){create(c,"colorControls","settings");});film.forEach(function(c){create(c,"filmControls","film");});
 }
+// Shifter: 8 colour bands, each [hue, sat] in state.settings.shifter.
+function syncShifter(){
+ state.settings.shifter.forEach(function(p,i){
+  var n=E.SHIFTER_COLORS[i];n=n[0].toUpperCase()+n.slice(1);
+  $("shiftHue"+i).value=p[0];$("shiftHue"+i).title=n+" hue "+p[0].toFixed(2);
+  $("shiftSat"+i).value=p[1];$("shiftSat"+i).title=n+" saturation "+p[1].toFixed(2);
+ });
+}
+function setupShifter(){
+ E.SHIFTER_COLORS.forEach(function(name,i){
+  var sw=document.querySelector('.shift-swatch[data-band="'+i+'"]');sw.style.background=name;
+  [["shiftHue",0],["shiftSat",1]].forEach(function(k){
+   $(k[0]+i).addEventListener("input",function(){
+    var next=state.settings.shifter.map(function(p){return p.slice();});next[i][k[1]]=Number(this.value);
+    state.settings=Object.assign({},state.settings,{shifter:next});syncShifter();requestRender().catch(fail);
+   });
+  });
+ });
+}
 function syncControl(id,v){var on=$(id+"On");if(on){on.checked=!state.off[id];on.parentElement.parentElement.classList.toggle("off",!!state.off[id]);}var el=$(id);el.value=v;$(id+"Value").textContent=(v*Number(el.dataset.multiplier)).toFixed(id==="exposure"?2:0)+el.dataset.suffix;}
 function sync(){
- Object.keys(state.settings).forEach(function(k){if(k!=="look"&&k!=="inputProfile"&&k!=="stock"&&k!=="output")syncControl(k,state.settings[k]);});
+ Object.keys(state.settings).forEach(function(k){if(k!=="look"&&k!=="inputProfile"&&k!=="stock"&&k!=="output"&&k!=="shifter")syncControl(k,state.settings[k]);});
+ syncShifter();
  $("stock").value=state.settings.stock;$("output").value=state.settings.output;
  $("sourceProfile").value=state.settings.inputProfile;
  $("profileHelp").textContent=state.settings.inputProfile==='srgb'?'Use for screenshots or footage already normalized by your editor.':
@@ -270,6 +292,7 @@ async function requestRender(){
   $("gradeDescription").textContent=state.model?"Frozen color transform. Reusable across a shot.":"Manual look. Add a reference to create a match.";
   $("gradeChip").textContent=state.model?"MATCH READY":"MANUAL GRADE";
   buttons();
+  if(RESOLVE&&state.pinned)scheduleApply();
  }catch(e){fail(e);throw e;}
 }
 function drawResult(){
@@ -283,13 +306,29 @@ function drawResult(){
  }
  $("viewerLabel").textContent=state.view==="before"?"ORIGINAL":state.view==="split"?"ORIGINAL / GRADED":"GRADED";
 }
+// Resolve: the LUT on the pinned clip follows the panel (debounced, one apply in flight).
+// The first apply of Create Grade (p.first) rethrows through flush(); later ones show their error in the status line.
+var applier=RESOLVE?LA.createScheduler(function(p){
+ return Promise.resolve().then(function(){return B.applyGrade(E.cube(p.model,p.settings,33));}).then(function(){
+  if($("status").parentElement.classList.contains("error"))status("Grade applied to Resolve.");
+ }).catch(function(e){if(p.first)throw e;fail(e);});
+},300):null;
+function scheduleApply(first){applier.schedule({model:state.model,settings:live().settings,first:first===true});}
+// Create Grade on Resolve: sequencing lives in OdyLiveApply.createGrade (pin only after nodes and the first apply succeed).
+function resolveCreate(){
+ return LA.createGrade({bridge:B,confirm:function(m){return confirm(m);},
+  setPinned:function(v){state.pinned=v;if(v)$("filmNodeOn").checked=true;buttons();},
+  flush:function(){return applier.flush();},
+  fit:async function(){await ensureFaces();rememberFit(fitCurrent(state.settings));await requestRender();},
+  apply:function(){scheduleApply(true);return applier.flush();}});
+}
 async function download(text,name,kind){
  if(B.available&&kind!=="png"){var result=await B.save(text,kind);status(result.cancelled?"Save cancelled.":"Saved: "+result.path);return;}
  var blob=kind==="png"?text:new Blob([text],{type:kind==="cube"?"text/plain":"application/json"});
  var url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},5000);
  status("Exported "+name+".");
 }
-controls();setupLooks();setupProfiles();bindImport("source");bindImport("reference");sync();
+controls();setupShifter();setupLooks();setupProfiles();bindImport("source");bindImport("reference");sync();
 try{
  state.worker=new Worker("src/worker.js");
  state.worker.onmessage=function(e){var job=state.workerJobs[e.data.id];if(!job)return;delete state.workerJobs[e.data.id];if(e.data.error)job.reject(Error(e.data.error));else job.resolve(e.data);};
@@ -302,8 +341,10 @@ $("separateSkin").addEventListener("change",async function(){
  }catch(e){this.checked=!this.checked;fail(e);}
 });
 $("match").addEventListener("click",async function(){
- try{await whileBusy(ensureFaces);rememberFit(fitCurrent(state.settings));await requestRender();
-  status(state.model.warnings.length?state.model.warnings.join(" "):"Grade created."+skinNote()+" Adjust the look, or export it for your scene.");
+ try{
+  if(RESOLVE){if((await whileBusy(resolveCreate)).cancelled){status("Create grade cancelled. The clip was not changed.");return;}}
+  else{await whileBusy(ensureFaces);rememberFit(fitCurrent(state.settings));await requestRender();}
+  status(state.model.warnings.length?state.model.warnings.join(" "):"Grade created."+skinNote()+(RESOLVE?" It is live on the pinned clip.":" Adjust the look, or export it for your scene."));
  }catch(e){fail(e);}
 });
 $("auto").addEventListener("click",async function(){
@@ -323,7 +364,10 @@ $("reset").addEventListener("click",function(e){e.preventDefault();state.off={};
 $("shotFrame").addEventListener('change',function(){selectSource(Number(this.value));});
 $("previousFrame").addEventListener('click',function(){selectSource(state.activeFrame-1);});
 $("nextFrame").addEventListener('click',function(){selectSource(state.activeFrame+1);});
-["graded","before","split"].forEach(function(id){$(id).addEventListener("click",function(){state.view=id;["graded","before","split"].forEach(function(k){$(k).classList.toggle("selected",k===id);});$("splitControl").hidden=id!=="split";drawResult();});});
+["graded","before","split"].forEach(function(id){$(id).addEventListener("click",function(){
+ if(RESOLVE&&state.pinned&&id==="split"&&state.view==="before")status("Resolve shows Before; click Graded to re-enable the nodes.");
+ else if(RESOLVE&&state.pinned)(id==="graded"?B.setEnabled(true,"all").then(function(){return $("filmNodeOn").checked?null:B.setEnabled(false,"film");}):B.setEnabled(false)).catch(fail);
+ state.view=id;["graded","before","split"].forEach(function(k){$(k).classList.toggle("selected",k===id);});$("splitControl").hidden=id!=="split";drawResult();});});
 $("wipe").addEventListener("input",drawResult);
 $("exportLut").addEventListener("click",async function(){
  state.busy=true;buttons();status("Building color LUT…");
@@ -388,7 +432,7 @@ $("exportPng").addEventListener("click",async function(){
  }catch(e){fail(e);}finally{state.busy=false;buttons();requestRender().catch(fail);}
 });
 $("capture").addEventListener("click",async function(){
- try{var x=await whileBusy(async function(){var x=await B.capture();var url="file:///"+x.path.replace(/\\/g,"/").split("/").map(function(part,i){return i===0?part:encodeURIComponent(part);}).join("/");
+ try{var x=await whileBusy(async function(){var x=await B.capture();var url=x.dataUrl||"file:///"+x.path.replace(/\\/g,"/").split("/").map(function(part,i){return i===0?part:encodeURIComponent(part);}).join("/");
   await setImage("source",url,"Adobe captured frame");return x;});
   // Camera metadata (Sony XML) names the profile: select it through the normal profile handler.
   if(x.profile&&CM.PROFILES[x.profile]&&x.profile!==state.settings.inputProfile){$("sourceProfile").value=x.profile;$("sourceProfile").dispatchEvent(new Event('change'));}
@@ -406,7 +450,14 @@ $("demo").addEventListener("click",async function(){
   status("Synthetic sample frames loaded. Press Create grade to explore matching.");
  });}catch(e){fail(e);}
 });
-if(B.available){B.info().then(function(x){$("host").textContent=x.name+" "+x.version;status("Adobe connected. Import a reference or capture the current frame.");}).catch(fail);}
+if(RESOLVE){
+ $("applyNative").hidden=true;$("filmGuide").hidden=false;$("filmControls").hidden=true;$("filmSelects").hidden=true;
+ $("capture").textContent="Capture Resolve frame";$("before").textContent="Before";
+ $("filmNodeOn").addEventListener("change",function(){var box=this;B.setEnabled(box.checked,"film").catch(function(e){box.checked=!box.checked;fail(e);});});
+}
+if(B.available){B.info().then(function(x){$("host").textContent=x.name+" "+x.version;
+ if(RESOLVE&&x.colorScience!=="davinciYRGB")status("This project uses "+x.colorScience+" colour management; OdyGrade expects DaVinci YRGB. Grades may look wrong.");
+ else status((RESOLVE?"Resolve":"Adobe")+" connected. Import a reference or capture the current frame.");}).catch(fail);}
 else{$("capture").title="Available inside the Adobe CEP panel";}
 // Deliberately limited read-only snapshot for UI verification.
 window.OdyGradeState=function(){return {source:!!state.source,reference:!!state.reference,matched:!!state.model,

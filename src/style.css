@@ -139,3 +139,9 @@ input[type=range]{width:100%;display:block;margin:6px 0 0;accent-color:var(--acc
 .preview-col{overflow:auto;padding:12px 16px}
 .viewer{max-height:none}
 }
+.shifter{margin-top:4px}
+.shift-head,.shift-row{display:grid;grid-template-columns:14px 58px 1fr 1fr;gap:8px;align-items:center}
+.shift-head{color:var(--muted);font-size:11px}
+.shift-row{padding:3px 0}
+.shift-row input[type=range]{margin:0;min-width:0}
+.shift-swatch{width:12px;height:12px;border-radius:50%;border:1px solid var(--border)}
