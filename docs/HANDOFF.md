@@ -1,8 +1,27 @@
 # Claude handoff — OdyGrade
-Updated: 2026-11-24 (Asia/Jakarta)
+Updated: 2026-12-01 (Asia/Jakarta)
 
-
-
+## 2026-12-01 — 0.6.0 released, two GitHub releases
+- AE/Premiere: tag `v0.6.0` (Latest), `OdyGrade-0.6.0-win64.zip` (sha256 8ac2dea4…7bd2, plugin
+  75A5FDB3…). Version in package.json, CSXS manifest, CMake, `PF_VERSION(0,6,0,...)`, PiPL
+  AE_Effect_Version 198144 = (major<<19)|(minor<<15)|(bugfix<<11)|(3<<9).
+- Resolve: tag `resolve-v0.6.0` (not Latest), `OdyGrade-Resolve-0.6.0-win64.zip` (sha256 e66d4294…184f),
+  version from `resolveVersion`, built with `npm run release:resolve`.
+- New since 0.5.4: 8-band colour shifter (native v9 `shifter` line, v10 `tone`), HDR delivery HLG/PQ,
+  face-measured skin, camera metadata detection, gentler shadows with dark references (d6c1251), and the
+  Resolve redesign (seven labelled nodes + CDL; ADR in the Obsidian vault, notes in resolve/template/NOTES.md).
+- Bug found live in AE before release (99d6f1d): the panel threw at start, so it never connected
+  (badge stuck on "BROWSER PREVIEW", Capture did nothing). `sync()` writes every engine setting into a
+  slider and `highlights`/`shadows` have none. Fix: skip them; tests/panel-ui.test.cjs now fails for any
+  `settings()` key without a slider that is not skipped.
+- CEP debugging: a `.debug` file in the extension folder opens remote debugging (AEFT 8091, PPRO 8092);
+  `curl localhost:8091/json` gives the page, then CDP `Runtime.evaluate` reads errors and drives sliders.
+  Remove `.debug` afterwards.
+- Live AE check (0.6.0): capture, reference, Create grade, Apply, colour shifter (sat -1 visibly changes
+  the render). A Green-only shift showed 0 % change because the test frame has no pixels in bands 2-5.
+- `tools/release.cjs` refuses to overwrite an existing zip; rename the old one first.
+- README: Resolve section with docs/images/resolve.jpg (built panel rendered in a browser + node list),
+  split downloads/install; hero 0.6.0. docs/STATUS.md rewritten for 0.6.0. 211 tests pass.
 
 ## 2026-11-24 — 0.5.4: per-hue match, separate skin match
 - Per-hue residual match (engine.js hueMatch/applyHue == core.cpp apply_hue): six OKLab hue bands,
